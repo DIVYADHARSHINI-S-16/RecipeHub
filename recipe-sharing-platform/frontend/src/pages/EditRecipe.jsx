@@ -46,7 +46,7 @@ const EditRecipe = () => {
       toast.success("Recipe updated!");
       navigate(`/recipes/${id}`);
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to update recipe");
+      toast.error(error.response?.data?.message || error.friendlyMessage || "Failed to update recipe");
     } finally {
       setSaving(false);
     }

@@ -17,7 +17,7 @@ import {
 import useAuth from "../hooks/useAuth";
 
 const Profile = () => {
-  const { logout } = useAuth();
+  const { updateUser } = useAuth();
 
   const [profile, setProfile] = useState(null);
   const [recipes, setRecipes] = useState([]);
@@ -69,7 +69,7 @@ const Profile = () => {
   }, []);
 
   useEffect(() => {
-    if (activeTab === "savedRecipes" && favorites.length === 0) {
+    if (activeTab === "savedRecipes") {
       loadFavorites();
     }
   }, [activeTab]);
@@ -85,9 +85,7 @@ const Profile = () => {
     try {
       const updated = await updateMyProfile(editForm);
       setProfile((prev) => ({ ...prev, ...updated }));
-
-      const storedUser = JSON.parse(localStorage.getItem("user"));
-      localStorage.setItem("user", JSON.stringify({ ...storedUser, ...updated }));
+      updateUser(updated);
 
       setIsEditing(false);
       toast.success("Profile updated");

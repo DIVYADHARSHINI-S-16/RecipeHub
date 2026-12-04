@@ -1,10 +1,21 @@
 import axiosInstance from "./axiosInstance";
 
-export const fetchRecipes = async ({ search = "", category = "All", page = 1, limit = 9 } = {}) => {
+export const fetchRecipes = async ({
+  search = "",
+  category = "All",
+  difficulty = "All",
+  maxTime = "",
+  sort = "newest",
+  page = 1,
+  limit = 9,
+} = {}) => {
   const params = {};
 
   if (search.trim()) params.search = search.trim();
   if (category && category !== "All") params.category = category;
+  if (difficulty && difficulty !== "All") params.difficulty = difficulty;
+  if (maxTime) params.maxTime = maxTime;
+  if (sort) params.sort = sort;
   params.page = page;
   params.limit = limit;
 

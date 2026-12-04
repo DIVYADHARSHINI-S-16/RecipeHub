@@ -1,23 +1,45 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { FiClock, FiUser, FiEdit2, FiTrash2, FiArrowLeft, FiCheck, FiMinus, FiPlus, FiUsers, FiPrinter } from "react-icons/fi";
+import {
+  FiClock,
+  FiUser,
+  FiEdit2,
+  FiTrash2,
+  FiArrowLeft,
+  FiCheck,
+  FiMinus,
+  FiPlus,
+  FiUsers,
+  FiPrinter,
+  FiHeart,
+  FiStar,
+  FiPlay,
+  FiShoppingBag,
+} from "react-icons/fi";
 import toast from "react-hot-toast";
 import Loader from "../components/common/Loader";
 import ConfirmDialog from "../components/common/ConfirmDialog";
+import Reviews from "../components/recipe/Reviews";
+import CookModeModal from "../components/recipe/CookModeModal";
 import { fetchRecipeById, deleteRecipeRequest } from "../api/recipeService";
 import { scaleIngredientText } from "../utils/scaleIngredient";
+import { formatCookingTime } from "../utils/formatTime";
 import useAuth from "../hooks/useAuth";
+import { useShoppingList } from "../context/ShoppingListContext";
 
 const RecipeDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isFavorited, toggleFavorite } = useAuth();
+  const { addIngredients } = useShoppingList();
 
   const [recipe, setRecipe] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showConfirm, setShowConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [servings, setServings] = useState(4);
+  const [cookModeOpen, setCookModeOpen] = useState(false);
+  const [ratingSummary, setRatingSummary] = useState({ averageRating: 0, reviewCount: 0 });
 
   const fallbackImage =
     "https://images.unsplash.com/photo-1495521821757-a1efb6729352?w=1200&auto=format&fit=crop&q=60";
@@ -29,7 +51,11 @@ const RecipeDetails = () => {
         const data = await fetchRecipeById(id);
         setRecipe(data);
         setServings(data.servings || 4);
-      } catch (error) {
+        setRatingSummary({
+          averageRating: data.averageRating || 0,
+          reviewCount: data.reviewCount || 0,
+        });
+      } catch {
         toast.error("Recipe not found");
         navigate("/");
       } finally {
@@ -57,6 +83,7 @@ const RecipeDetails = () => {
   if (!recipe) return null;
 
   const isOwner = isAuthenticated && user?._id === recipe.author?._id;
+  const favorited = isFavorited(recipe._id);
 
   const baseServings = recipe.servings || 4;
   const ratio = servings / baseServings;
@@ -64,9 +91,9 @@ const RecipeDetails = () => {
   const decreaseServings = () => setServings((prev) => Math.max(1, prev - 1));
   const increaseServings = () => setServings((prev) => Math.min(50, prev + 1));
 
+  const scaledIngredients = recipe.ingredients.map((ing) => scaleIngredientText(ing, ratio));
+
   const handlePrint = () => {
-    // Force light mode for the printout so dark-mode text isn't
-    // invisible on white paper, then restore whatever the user had.
     const wasDark = document.documentElement.classList.contains("dark");
     if (wasDark) document.documentElement.classList.remove("dark");
 
@@ -97,34 +124,81 @@ const RecipeDetails = () => {
         <span className="print:hidden absolute top-4 left-4 bg-primary-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full">
           {recipe.category}
         </span>
+        {recipe.difficulty && (
+          <span className="print:hidden absolute top-4 right-4 bg-black/65 backdrop-blur-sm text-white text-xs font-medium px-3 py-1.5 rounded-full">
+            {recipe.difficulty}
+          </span>
+        )}
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
+      <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-6">
         <div>
-          <h1 className="print:text-black text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-100">{recipe.title}</h1>
+          <h1 className="print:text-black text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-100">
+            {recipe.title}
+          </h1>
           <div className="print:text-black flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400 mt-3">
             <span className="flex items-center gap-1.5">
-              <FiUser className="text-primary-600" /> {recipe.author?.name}
+              <FiUser className="text-primary-600" /> {recipe.author?.name || "Unknown"}
             </span>
             <span className="flex items-center gap-1.5">
-              <FiClock className="text-primary-600" /> {recipe.cookingTime} minutes
+              <FiClock className="text-primary-600" /> {formatCookingTime(recipe.cookingTime)}
             </span>
             <span className="print:hidden flex items-center gap-1.5">
               <FiUsers className="text-primary-600" /> Serves {baseServings}
             </span>
+            {ratingSummary.reviewCount > 0 && (
+              <span className="print:hidden flex items-center gap-1 text-amber-500 font-medium">
+                <FiStar className="fill-amber-400" /> {ratingSummary.averageRating} ({ratingSummary.reviewCount})
+              </span>
+            )}
             <span className="hidden print:inline-flex items-center gap-1.5">
               {recipe.category}
             </span>
           </div>
+
+          {recipe.tags?.length > 0 && (
+            <div className="print:hidden flex flex-wrap gap-1.5 mt-3">
+              {recipe.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="text-xs px-2.5 py-0.5 rounded-full bg-primary-50 dark:bg-primary-900/30 text-primary-600 font-medium"
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="print:hidden flex gap-2 shrink-0">
+        <div className="print:hidden flex flex-wrap gap-2 shrink-0">
+          <button
+            onClick={() => setCookModeOpen(true)}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition text-sm font-medium"
+          >
+            <FiPlay size={14} /> Cook Mode
+          </button>
+
+          {isAuthenticated && (
+            <button
+              onClick={() => toggleFavorite(recipe._id)}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-lg border transition text-sm font-medium ${
+                favorited
+                  ? "border-red-300 bg-red-50 dark:bg-red-900/20 text-red-500"
+                  : "border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-red-400 hover:text-red-500"
+              }`}
+            >
+              <FiHeart size={14} className={favorited ? "fill-red-500" : ""} />
+              {favorited ? "Saved" : "Save"}
+            </button>
+          )}
+
           <button
             onClick={handlePrint}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-primary-500 hover:text-primary-600 transition text-sm font-medium"
           >
             <FiPrinter size={14} /> Print
           </button>
+
           {isOwner && (
             <>
               <Link
@@ -144,16 +218,19 @@ const RecipeDetails = () => {
         </div>
       </div>
 
-      <p className="print:text-black text-gray-600 dark:text-gray-300 leading-relaxed mb-8">{recipe.description}</p>
+      <p className="print:text-black text-gray-600 dark:text-gray-300 leading-relaxed mb-8">
+        {recipe.description}
+      </p>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
         <div className="md:col-span-1">
           <div className="print:static print:shadow-none print:border print:border-gray-300 print:bg-white bg-white dark:bg-gray-800 rounded-2xl shadow-md p-5 sticky top-20">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="print:text-black text-lg font-bold text-gray-800 dark:text-gray-100">Ingredients</h2>
+              <h2 className="print:text-black text-lg font-bold text-gray-800 dark:text-gray-100">
+                Ingredients
+              </h2>
             </div>
 
-            {/* Servings adjuster — hidden on print; scaled quantities below still reflect whatever serving size was selected */}
             <div className="print:hidden flex items-center justify-between bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-2.5 mb-4">
               <span className="text-sm font-medium text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
                 <FiUsers className="text-primary-600" /> Servings
@@ -180,43 +257,72 @@ const RecipeDetails = () => {
                 </button>
               </div>
             </div>
+
             <p className="hidden print:block print:text-black text-sm mb-4">
-              Serves {servings}{ratio !== 1 ? ` (scaled from ${baseServings})` : ""}
+              Serves {servings}
+              {ratio !== 1 ? ` (scaled from ${baseServings})` : ""}
             </p>
             {ratio !== 1 && (
               <button
                 onClick={() => setServings(baseServings)}
-                className="print:hidden text-xs text-primary-600 hover:underline -mt-2 mb-4"
+                className="print:hidden text-xs text-primary-600 hover:underline -mt-2 mb-4 block"
               >
                 Reset to original ({baseServings} servings)
               </button>
             )}
 
             <ul className="space-y-2.5">
-              {recipe.ingredients.map((ingredient, index) => (
-                <li key={index} className="print:text-black flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300">
+              {scaledIngredients.map((ingredient, index) => (
+                <li
+                  key={index}
+                  className="print:text-black flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300"
+                >
                   <FiCheck className="text-primary-600 mt-0.5 shrink-0" />
-                  <span>{scaleIngredientText(ingredient, ratio)}</span>
+                  <span>{ingredient}</span>
                 </li>
               ))}
             </ul>
+
+            <button
+              type="button"
+              onClick={() => addIngredients(recipe.title, scaledIngredients)}
+              className="print:hidden mt-5 w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 text-primary-600 hover:bg-primary-100 dark:hover:bg-primary-900/40 text-sm font-medium transition"
+            >
+              <FiShoppingBag size={15} /> Add to Shopping List
+            </button>
           </div>
         </div>
 
         <div className="md:col-span-2">
-          <h2 className="print:text-black text-lg font-bold text-gray-800 dark:text-gray-100 mb-4">Preparation Steps</h2>
+          <h2 className="print:text-black text-lg font-bold text-gray-800 dark:text-gray-100 mb-4">
+            Preparation Steps
+          </h2>
           <ol className="space-y-4">
             {recipe.steps.map((step, index) => (
-              <li key={index} className="print:shadow-none print:border print:border-gray-300 print:bg-white flex gap-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4">
+              <li
+                key={index}
+                className="print:shadow-none print:border print:border-gray-300 print:bg-white flex gap-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4"
+              >
                 <span className="print:text-black print:bg-transparent print:border print:border-gray-400 shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-primary-600 text-white font-semibold text-sm">
                   {index + 1}
                 </span>
-                <p className="print:text-black text-gray-600 dark:text-gray-300 leading-relaxed pt-1">{step}</p>
+                <p className="print:text-black text-gray-600 dark:text-gray-300 leading-relaxed pt-1">
+                  {step}
+                </p>
               </li>
             ))}
           </ol>
         </div>
       </div>
+
+      <Reviews recipeId={recipe._id} onSummaryChange={setRatingSummary} />
+
+      <CookModeModal
+        open={cookModeOpen}
+        onClose={() => setCookModeOpen(false)}
+        recipe={recipe}
+        ratio={ratio}
+      />
 
       <ConfirmDialog
         open={showConfirm}

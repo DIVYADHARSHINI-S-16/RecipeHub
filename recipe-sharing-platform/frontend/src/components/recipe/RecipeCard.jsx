@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { FiClock, FiUser, FiHeart } from "react-icons/fi";
+import { FiClock, FiUser, FiHeart, FiStar } from "react-icons/fi";
+import { formatCookingTime } from "../../utils/formatTime";
 import useAuth from "../../hooks/useAuth";
 
 const RecipeCard = ({ recipe }) => {
@@ -29,15 +30,29 @@ const RecipeCard = ({ recipe }) => {
         <span className="absolute top-3 left-3 bg-primary-600 text-white text-xs font-semibold px-3 py-1 rounded-full">
           {recipe.category}
         </span>
+
+        {recipe.difficulty && (
+          <span className="absolute bottom-3 left-3 bg-black/65 backdrop-blur-sm text-white text-xs font-medium px-2.5 py-0.5 rounded-full">
+            {recipe.difficulty}
+          </span>
+        )}
+
+        {recipe.reviewCount > 0 && (
+          <span className="absolute bottom-3 right-3 bg-white/95 dark:bg-gray-900/90 text-gray-800 dark:text-gray-100 text-xs font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
+            <FiStar size={12} className="fill-amber-400 text-amber-400" />
+            {recipe.averageRating}
+          </span>
+        )}
+
         {isAuthenticated && (
           <button
             onClick={handleFavoriteClick}
-            className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 dark:bg-gray-900/90 flex items-center justify-center hover:scale-110 transition-transform"
-            aria-label="Toggle favorite"
+            className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 dark:bg-gray-900/90 flex items-center justify-center hover:scale-110 transition-transform shadow-sm"
+            aria-label={favorited ? "Remove from favorites" : "Add to favorites"}
           >
             <FiHeart
               size={16}
-              className={favorited ? "fill-red-500 text-red-500" : "text-gray-500"}
+              className={favorited ? "fill-red-500 text-red-500" : "text-gray-500 dark:text-gray-300"}
             />
           </button>
         )}
@@ -50,11 +65,11 @@ const RecipeCard = ({ recipe }) => {
         <div className="flex items-center justify-between mt-4 text-sm text-gray-500 dark:text-gray-400">
           <div className="flex items-center gap-1">
             <FiClock className="text-primary-600" />
-            <span>{recipe.cookingTime} min</span>
+            <span>{formatCookingTime(recipe.cookingTime)}</span>
           </div>
           <div className="flex items-center gap-1">
             <FiUser className="text-primary-600" />
-            <span className="line-clamp-1 max-w-[100px]">{recipe.author?.name || "Unknown"}</span>
+            <span className="line-clamp-1 max-w-[110px]">{recipe.author?.name || "Unknown"}</span>
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { createContext, useState, useEffect } from "react";
+import { createContext, useState, useEffect, useCallback } from "react";
 import axiosInstance from "../api/axiosInstance";
 import { toggleFavoriteRequest } from "../api/userService";
 import toast from "react-hot-toast";
@@ -10,19 +10,49 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [favorites, setFavorites] = useState([]);
 
-  useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    const token = localStorage.getItem("token");
-
-    if (storedUser && token) {
-      const parsedUser = JSON.parse(storedUser);
-      setUser(parsedUser);
-      if (parsedUser.favorites) {
-        setFavorites(parsedUser.favorites);
-      }
+  const syncLocalUser = useCallback((nextUser) => {
+    setUser(nextUser);
+    if (nextUser) {
+      localStorage.setItem("user", JSON.stringify(nextUser));
+      setFavorites(nextUser.favorites || []);
+    } else {
+      localStorage.removeItem("user");
+      setFavorites([]);
     }
-    setLoading(false);
   }, []);
+
+  useEffect(() => {
+    const initAuth = async () => {
+      const storedUser = localStorage.getItem("user");
+      const token = localStorage.getItem("token");
+
+      if (storedUser && token) {
+        try {
+          const parsedUser = JSON.parse(storedUser);
+          setUser(parsedUser);
+          setFavorites(parsedUser.favorites || []);
+
+          // Refresh user profile & favorites silently in the background
+          const { data } = await axiosInstance.get("/auth/me");
+          syncLocalUser(data);
+        } catch (err) {
+          if (err.response?.status === 401) {
+            localStorage.removeItem("token");
+            syncLocalUser(null);
+          }
+        }
+      }
+      setLoading(false);
+    };
+
+    initAuth();
+  }, [syncLocalUser]);
+
+  const saveUserSession = (data) => {
+    const { token, ...userData } = data;
+    localStorage.setItem("token", token);
+    syncLocalUser(userData);
+  };
 
   const register = async (formData) => {
     const { data } = await axiosInstance.post("/auth/register", formData);
@@ -40,33 +70,37 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    setUser(null);
-    setFavorites([]);
+    syncLocalUser(null);
     toast.success("Logged out successfully");
   };
 
-  const saveUserSession = (data) => {
-    const { token, ...userData } = data;
-    localStorage.setItem("token", token);
-    localStorage.setItem("user", JSON.stringify(userData));
-    setUser(userData);
-    if (userData.favorites) {
-      setFavorites(userData.favorites);
-    }
+  const updateUser = (partial) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const merged = { ...prev, ...partial };
+      localStorage.setItem("user", JSON.stringify(merged));
+      if (partial.favorites) setFavorites(partial.favorites);
+      return merged;
+    });
   };
 
   const toggleFavorite = async (recipeId) => {
     try {
       const data = await toggleFavoriteRequest(recipeId);
       setFavorites(data.favorites);
+      setUser((prev) => {
+        if (!prev) return prev;
+        const merged = { ...prev, favorites: data.favorites };
+        localStorage.setItem("user", JSON.stringify(merged));
+        return merged;
+      });
       toast.success(data.isFavorited ? "Added to favorites" : "Removed from favorites");
     } catch (error) {
-      toast.error("Failed to update favorites");
+      toast.error(error.response?.data?.message || "Failed to update favorites");
     }
   };
 
-  const isFavorited = (recipeId) => favorites.some((id) => id.toString() === recipeId);
+  const isFavorited = (recipeId) => favorites.some((id) => id?.toString() === recipeId);
 
   return (
     <AuthContext.Provider
@@ -76,6 +110,7 @@ export const AuthProvider = ({ children }) => {
         register,
         login,
         logout,
+        updateUser,
         isAuthenticated: !!user,
         favorites,
         toggleFavorite,

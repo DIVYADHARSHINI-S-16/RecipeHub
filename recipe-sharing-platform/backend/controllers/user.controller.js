@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import User from "../models/User.model.js";
 import Recipe from "../models/Recipe.model.js";
 
@@ -62,6 +63,7 @@ export const updateProfile = async (req, res, next) => {
       email: updatedUser.email,
       avatar: updatedUser.avatar,
       bio: updatedUser.bio,
+      favorites: updatedUser.favorites,
     });
   } catch (error) {
     next(error);
@@ -81,6 +83,9 @@ export const changePassword = async (req, res, next) => {
     }
 
     const user = await User.findById(req.user._id).select("+password");
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
 
     const isMatch = await user.matchPassword(currentPassword);
     if (!isMatch) {
@@ -98,10 +103,20 @@ export const changePassword = async (req, res, next) => {
 
 export const toggleFavorite = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user._id);
     const { recipeId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(recipeId)) {
+      return res.status(404).json({ message: "Recipe not found" });
+    }
 
-    const recipe = await Recipe.findById(recipeId);
+    const [user, recipe] = await Promise.all([
+      User.findById(req.user._id),
+      Recipe.findById(recipeId),
+    ]);
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
     if (!recipe) {
       return res.status(404).json({ message: "Recipe not found" });
     }
@@ -132,7 +147,11 @@ export const getFavorites = async (req, res, next) => {
       populate: { path: "author", select: "name avatar" },
     });
 
-    res.status(200).json(user.favorites);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    res.status(200).json(user.favorites.filter(Boolean));
   } catch (error) {
     next(error);
   }

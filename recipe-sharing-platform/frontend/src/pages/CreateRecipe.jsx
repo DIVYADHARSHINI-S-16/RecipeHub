@@ -15,7 +15,7 @@ const CreateRecipe = () => {
       toast.success("Recipe published!");
       navigate(`/recipes/${recipe._id}`);
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to create recipe");
+      toast.error(error.response?.data?.message || error.friendlyMessage || "Failed to create recipe");
     } finally {
       setLoading(false);
     }

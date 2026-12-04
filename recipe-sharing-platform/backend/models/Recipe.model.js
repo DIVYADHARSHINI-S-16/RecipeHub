@@ -56,6 +56,15 @@ const recipeSchema = new mongoose.Schema(
         "Other",
       ],
     },
+    difficulty: {
+      type: String,
+      enum: ["Easy", "Medium", "Hard"],
+      default: "Medium",
+    },
+    tags: {
+      type: [String],
+      default: [],
+    },
     image: {
       url: {
         type: String,

@@ -4,61 +4,159 @@ import CategoryFilter from "../components/common/CategoryFilter";
 import RecipeList from "../components/recipe/RecipeList";
 import useDebounce from "../hooks/useDebounce";
 import { fetchRecipes } from "../api/recipeService";
+import { DIFFICULTIES, SORT_OPTIONS, TIME_FILTERS } from "../utils/constants";
 
 const Home = () => {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [difficulty, setDifficulty] = useState("All");
+  const [maxTime, setMaxTime] = useState("");
+  const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
 
   const [recipes, setRecipes] = useState([]);
+  const [totalRecipes, setTotalRecipes] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [slowLoading, setSlowLoading] = useState(false);
   const [error, setError] = useState("");
 
   const debouncedSearch = useDebounce(search, 500);
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, category]);
+  }, [debouncedSearch, category, difficulty, maxTime, sort]);
 
   const loadRecipes = useCallback(async () => {
     setLoading(true);
+    setSlowLoading(false);
     setError("");
+    const slowTimer = setTimeout(() => setSlowLoading(true), 4000);
+
     try {
       const data = await fetchRecipes({
         search: debouncedSearch,
         category,
+        difficulty,
+        maxTime,
+        sort,
         page,
         limit: 9,
       });
       setRecipes(data.recipes);
+      setTotalRecipes(data.totalRecipes ?? data.recipes.length);
       setTotalPages(data.totalPages);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to load recipes");
+      setError(
+        err.response?.data?.message ||
+          err.friendlyMessage ||
+          "Failed to load recipes. Please try again."
+      );
     } finally {
+      clearTimeout(slowTimer);
+      setSlowLoading(false);
       setLoading(false);
     }
-  }, [debouncedSearch, category, page]);
+  }, [debouncedSearch, category, difficulty, maxTime, sort, page]);
 
   useEffect(() => {
     loadRecipes();
   }, [loadRecipes]);
 
+  const hasActiveFilters = search || category !== "All" || difficulty !== "All" || maxTime || sort !== "newest";
+
+  const clearFilters = () => {
+    setSearch("");
+    setCategory("All");
+    setDifficulty("All");
+    setMaxTime("");
+    setSort("newest");
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="text-center mb-8">
-        <h1 className="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-gray-100">Discover Delicious Recipes</h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-2">Search, filter, and find your next favorite dish</p>
+        <h1 className="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-gray-100">
+          Discover Delicious Recipes
+        </h1>
+        <p className="text-gray-500 dark:text-gray-400 mt-2">
+          Search by dish or ingredient, filter by time, and cook step-by-step
+        </p>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
         <SearchBar value={search} onChange={setSearch} />
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={difficulty}
+            onChange={(e) => setDifficulty(e.target.value)}
+            aria-label="Filter by difficulty"
+            className="px-3 py-2.5 text-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+          >
+            <option value="All">All Levels</option>
+            {DIFFICULTIES.map((diff) => (
+              <option key={diff} value={diff}>
+                {diff}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={maxTime}
+            onChange={(e) => setMaxTime(e.target.value)}
+            aria-label="Filter by cooking time"
+            className="px-3 py-2.5 text-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+          >
+            {TIME_FILTERS.map((tf) => (
+              <option key={tf.label} value={tf.value}>
+                {tf.label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            aria-label="Sort recipes"
+            className="px-3 py-2.5 text-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+          >
+            {SORT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
-      <div className="mb-8">
+
+      <div className="mb-6">
         <CategoryFilter selectedCategory={category} onChange={setCategory} />
       </div>
 
-      <RecipeList recipes={recipes} loading={loading} error={error} />
+      {!loading && !error && (
+        <div className="flex items-center justify-between mb-5 text-sm text-gray-500 dark:text-gray-400">
+          <span>
+            Showing {recipes.length} of {totalRecipes} {totalRecipes === 1 ? "recipe" : "recipes"}
+          </span>
+          {hasActiveFilters && (
+            <button
+              onClick={clearFilters}
+              className="text-primary-600 font-medium hover:underline"
+            >
+              Reset filters
+            </button>
+          )}
+        </div>
+      )}
+
+      <RecipeList
+        recipes={recipes}
+        loading={loading}
+        error={error}
+        onRetry={loadRecipes}
+        slowLoading={slowLoading}
+      />
 
       {!loading && !error && totalPages > 1 && (
         <div className="flex justify-center items-center gap-2 mt-10">

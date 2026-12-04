@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { FiClock, FiEdit2, FiTrash2 } from "react-icons/fi";
+import { formatCookingTime } from "../../utils/formatTime";
 
 const MyRecipeCard = ({ recipe, onDelete }) => {
   const fallbackImage =
@@ -27,7 +28,7 @@ const MyRecipeCard = ({ recipe, onDelete }) => {
 
         <div className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400 mt-2">
           <FiClock className="text-primary-600" />
-          <span>{recipe.cookingTime} min</span>
+          <span>{formatCookingTime(recipe.cookingTime)}</span>
         </div>
 
         <div className="flex gap-2 mt-4">

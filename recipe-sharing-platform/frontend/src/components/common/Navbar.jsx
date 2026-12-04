@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { FiMenu, FiX, FiUser, FiLogOut, FiPlus } from "react-icons/fi";
+import { FiMenu, FiX, FiUser, FiLogOut, FiPlus, FiShoppingBag } from "react-icons/fi";
 import useAuth from "../../hooks/useAuth";
+import { useShoppingList } from "../../context/ShoppingListContext";
 import ThemeSwitcher from "./ThemeSwitcher";
 
 const Navbar = () => {
   const { user, isAuthenticated, logout } = useAuth();
+  const { items, setDrawerOpen } = useShoppingList();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const pendingCount = items.filter((i) => !i.checked).length;
 
   const handleLogout = () => {
     logout();
@@ -31,10 +35,24 @@ const Navbar = () => {
             </span>
           </Link>
 
-          <div className="hidden md:flex items-center gap-6">
+          <div className="hidden md:flex items-center gap-5">
             <NavLink to="/" className={linkClass} end>
               Home
             </NavLink>
+
+            <button
+              onClick={() => setDrawerOpen(true)}
+              className="relative p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:text-primary-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
+              aria-label="Open shopping list"
+              title="Shopping List"
+            >
+              <FiShoppingBag size={18} />
+              {pendingCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary-600 text-white text-[10px] font-bold flex items-center justify-center">
+                  {pendingCount}
+                </span>
+              )}
+            </button>
 
             <ThemeSwitcher />
 
@@ -82,7 +100,19 @@ const Navbar = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-3 md:hidden">
+          <div className="flex items-center gap-2.5 md:hidden">
+            <button
+              onClick={() => setDrawerOpen(true)}
+              className="relative p-2 rounded-lg text-gray-600 dark:text-gray-300"
+              aria-label="Open shopping list"
+            >
+              <FiShoppingBag size={20} />
+              {pendingCount > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-primary-600 text-white text-[10px] font-bold flex items-center justify-center">
+                  {pendingCount}
+                </span>
+              )}
+            </button>
             <ThemeSwitcher />
             <button
               className="text-gray-600 dark:text-gray-300 text-2xl"

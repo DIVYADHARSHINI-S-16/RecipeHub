@@ -44,7 +44,7 @@ const Register = () => {
       await register(payload);
       navigate("/");
     } catch (error) {
-      toast.error(error.response?.data?.message || "Registration failed");
+      toast.error(error.response?.data?.message || error.friendlyMessage || "Registration failed");
     } finally {
       setLoading(false);
     }

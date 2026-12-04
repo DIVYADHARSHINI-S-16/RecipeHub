@@ -9,6 +9,34 @@ export const CATEGORIES = [
   "Other",
 ];
 
+export const DIFFICULTIES = ["Easy", "Medium", "Hard"];
+
+export const SORT_OPTIONS = [
+  { value: "newest", label: "Newest First" },
+  { value: "rating", label: "Top Rated" },
+  { value: "quickest", label: "Quickest to Make" },
+  { value: "reviews", label: "Most Reviewed" },
+  { value: "oldest", label: "Oldest First" },
+];
+
+export const TIME_FILTERS = [
+  { value: "", label: "Any Time" },
+  { value: "15", label: "Under 15m" },
+  { value: "30", label: "Under 30m" },
+  { value: "60", label: "Under 1 hr" },
+];
+
+export const SUGGESTED_TAGS = [
+  "Quick",
+  "Comfort Food",
+  "High Protein",
+  "Vegetarian",
+  "Gluten Free",
+  "One-Pot",
+  "Meal Prep",
+  "Kid Friendly",
+];
+
 export const THEMES = [
   { id: "sunset", name: "Sunset Orange", swatch: "#ea580c" },
   { id: "ocean", name: "Ocean Blue", swatch: "#2563eb" },

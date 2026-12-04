@@ -37,7 +37,7 @@ const Login = () => {
       const redirectTo = location.state?.from || "/";
       navigate(redirectTo);
     } catch (error) {
-      toast.error(error.response?.data?.message || "Login failed");
+      toast.error(error.response?.data?.message || error.friendlyMessage || "Login failed");
     } finally {
       setLoading(false);
     }

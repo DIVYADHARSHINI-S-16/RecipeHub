@@ -1,25 +1,26 @@
 # RecipeHub — Recipe Sharing Platform (MERN Stack)
 
-A full-stack recipe sharing platform built with MongoDB, Express, React (Vite), and Node.js.
+A full-stack recipe sharing platform built with MongoDB, Express, React (Vite), and Tailwind CSS.
 
 ## Features
-- JWT Authentication (Register / Login)
-- Recipe CRUD (Create, Read, Update, Delete)
-- Search recipes by title
-- Filter recipes by category
-- User profile (edit name/bio, change password)
-- Cloudinary image upload with drag-and-drop UI
-- Fully responsive design (Tailwind CSS)
-
-## Tech Stack
-- **Frontend:** React 18 + Vite, React Router v6, Tailwind CSS, Axios, React Hot Toast, React Icons
-- **Backend:** Node.js, Express, MongoDB (Mongoose), JWT, bcrypt, Multer, Cloudinary
+- JWT Authentication (Register / Login / Profile / Change Password)
+- Recipe CRUD with difficulty levels (`Easy`, `Medium`, `Hard`), dietary/style tags, and Cloudinary image upload
+- Search across recipe titles, descriptions, ingredients, and tags
+- Filter by category, difficulty, and max cooking time, plus sorting (Newest, Top Rated, Quickest, Most Reviewed)
+- Ratings & Reviews (1–5 stars + comments) and Favorites (Saved Recipes)
+- Dynamic Ingredient Servings Scaler & Print-friendly recipe layout
+- **Cook Mode**: Full-screen step-by-step kitchen guide with Screen Wake Lock and auto-detected step timers
+- **Smart Shopping List**: Add scaled ingredients to a persistent grocery checklist drawer
+- **Demo Fallback & Seed Script**: Local/serverless fallback store if MongoDB is temporarily unreachable, plus `npm run seed` for MongoDB
 
 ## Project Structure
 ```
 recipe-sharing-platform/
-├── backend/     → Express API (auth, recipes, users, image upload)
-└── frontend/    → React + Vite client app
+├── api/          → Unified Vercel serverless entrypoint (mounts backend/app.js)
+├── backend/      → Express API (auth, recipes, users, reviews, upload, seed, demo fallback)
+├── frontend/     → React + Vite client app
+├── vercel.json   → Unified Vercel config (frontend + /api/* serverless)
+└── render.yaml   → Render blueprint for standalone backend hosting
 ```
 
 ## Setup Instructions
@@ -30,26 +31,30 @@ cd backend
 npm install
 ```
 
-Edit `backend/.env` with your own values:
+Copy `backend/.env.example` to `backend/.env` and configure:
 ```env
 PORT=5000
-MONGO_URI=mongodb://127.0.0.1:27017/recipe-sharing-platform
+MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/recipe-sharing-platform
 JWT_SECRET=your_super_secret_jwt_key_change_this
 JWT_EXPIRES_IN=7d
 NODE_ENV=development
+ALLOW_DEMO_FALLBACK=true
 
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 ```
 
-Get Cloudinary credentials free at [cloudinary.com](https://cloudinary.com/console).
+Seed sample recipes into MongoDB (optional):
+```bash
+npm run seed
+```
+Demo seed user credentials: `maya@recipehub.dev` / `RecipeHub123!`.
 
-Start MongoDB locally (or use MongoDB Atlas and paste the connection string into `MONGO_URI`), then run:
+Start backend:
 ```bash
 npm run dev
 ```
-Backend runs at `http://localhost:5000`.
 
 ### 2. Frontend
 ```bash
@@ -59,31 +64,13 @@ npm run dev
 ```
 Frontend runs at `http://localhost:5173`.
 
-`frontend/.env` is already set to point at the local backend:
-```env
-VITE_API_BASE_URL=http://localhost:5000/api
-```
+## Deployment Options
 
-## API Endpoints
+### Option A: Unified Vercel Deployment (Recommended)
+1. In Vercel Project Settings, set **Root Directory** to `recipe-sharing-platform`.
+2. Add environment variables in Vercel: `MONGO_URI`, `JWT_SECRET`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
+3. `frontend/.env.production` defaults `VITE_API_BASE_URL=/api`, so frontend and `/api/*` run on the same origin with zero CORS or Render cold-start issues.
 
-| Method | Route | Access | Description |
-|---|---|---|---|
-| POST | `/api/auth/register` | Public | Register a new user |
-| POST | `/api/auth/login` | Public | Login and get JWT |
-| GET | `/api/auth/me` | Private | Get logged-in user |
-| GET | `/api/recipes` | Public | List recipes (search/category/pagination) |
-| GET | `/api/recipes/:id` | Public | Get single recipe |
-| POST | `/api/recipes` | Private | Create recipe |
-| PUT | `/api/recipes/:id` | Private (owner) | Update recipe |
-| DELETE | `/api/recipes/:id` | Private (owner) | Delete recipe |
-| GET | `/api/recipes/user/my-recipes` | Private | Get logged-in user's recipes |
-| GET | `/api/users/profile` | Private | Get profile + recipe count |
-| PUT | `/api/users/profile` | Private | Update name/bio/avatar |
-| PUT | `/api/users/change-password` | Private | Change password |
-| POST | `/api/upload` | Private | Upload image to Cloudinary |
-| DELETE | `/api/upload/:publicId` | Private | Delete image from Cloudinary |
-
-## Notes
-- Both `backend` and `frontend` were verified to install cleanly and build/boot without errors.
-- `node_modules` are excluded from this package — run `npm install` in each folder first.
-- Run backend and frontend in two separate terminals for local development.
+### Option B: Separate Backend (Render or Vercel `backend/`) + Frontend (Vercel `frontend/`)
+1. Deploy `recipe-sharing-platform/backend` on Render (using `render.yaml` or `npm start`) or as a separate Vercel project.
+2. Set `VITE_API_BASE_URL=https://<your-backend-domain>/api` in your frontend Vercel project environment variables.
