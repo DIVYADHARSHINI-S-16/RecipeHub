@@ -25,6 +25,9 @@ const RecipeCard = ({ recipe }) => {
         <img
           src={recipe.image?.url || fallbackImage}
           alt={recipe.title}
+          onError={(e) => {
+            if (e.currentTarget.src !== fallbackImage) e.currentTarget.src = fallbackImage;
+          }}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />
         <span className="absolute top-3 left-3 bg-primary-600 text-white text-xs font-semibold px-3 py-1 rounded-full">

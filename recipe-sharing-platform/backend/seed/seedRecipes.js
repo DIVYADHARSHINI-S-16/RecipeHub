@@ -10,49 +10,60 @@ dotenv.config();
 
 const runSeed = async () => {
   try {
-    await connectDB();
+    await connectDB({ force: true });
 
-    console.log("🧹 Clearing existing recipes, reviews, and demo users...");
-    const demoEmails = DEMO_USERS.map((u) => u.email);
-    await User.deleteMany({ email: { $in: demoEmails } });
-
-    const createdUsers = [];
+    const demoUsers = [];
     for (const userData of DEMO_USERS) {
-      const user = await User.create({
-        ...userData,
-        password: process.env.DEMO_USER_PASSWORD || "RecipeHub123!",
-      });
-      createdUsers.push(user);
-    }
-
-    const recipeCount = await Recipe.countDocuments();
-    if (recipeCount === 0) {
-      const createdRecipes = [];
-      for (const item of SEED_RECIPES) {
-        const { authorIndex, ...recipeFields } = item;
-        const recipe = await Recipe.create({
-          ...recipeFields,
-          author: createdUsers[authorIndex % createdUsers.length]._id,
+      let user = await User.findOne({ email: userData.email });
+      if (!user) {
+        user = await User.create({
+          ...userData,
+          password: process.env.DEMO_USER_PASSWORD || "RecipeHub123!",
         });
-        createdRecipes.push(recipe);
       }
-
-      for (const rev of SEED_REVIEWS) {
-        const recipe = createdRecipes[rev.recipeIndex];
-        const user = createdUsers[rev.userIndex % createdUsers.length];
-        if (recipe && user) {
-          await Review.findOneAndUpdate(
-            { recipe: recipe._id, user: user._id },
-            { rating: rev.rating, comment: rev.comment },
-            { upsert: true, new: true }
-          );
-        }
-      }
-
-      console.log(`✅ Seeded ${createdUsers.length} users, ${createdRecipes.length} recipes, and ${SEED_REVIEWS.length} reviews.`);
-    } else {
-      console.log(`ℹ️ Database already has ${recipeCount} recipes. Skipped overwriting recipes.`);
+      demoUsers.push(user);
     }
+
+    const existingTitles = new Set(
+      (await Recipe.find({}, "title").lean()).map((r) => r.title.toLowerCase())
+    );
+
+    const createdRecipesByIndex = new Map();
+    let insertedCount = 0;
+
+    for (let i = 0; i < SEED_RECIPES.length; i += 1) {
+      const { authorIndex, ...recipeFields } = SEED_RECIPES[i];
+      if (existingTitles.has(recipeFields.title.toLowerCase())) {
+        const existing = await Recipe.findOne({ title: recipeFields.title });
+        if (existing) createdRecipesByIndex.set(i, existing);
+        continue;
+      }
+
+      const recipe = await Recipe.create({
+        ...recipeFields,
+        author: demoUsers[authorIndex % demoUsers.length]._id,
+      });
+      createdRecipesByIndex.set(i, recipe);
+      insertedCount += 1;
+    }
+
+    let reviewUpserts = 0;
+    for (const rev of SEED_REVIEWS) {
+      const recipe = createdRecipesByIndex.get(rev.recipeIndex);
+      const user = demoUsers[rev.userIndex % demoUsers.length];
+      if (recipe && user) {
+        await Review.findOneAndUpdate(
+          { recipe: recipe._id, user: user._id },
+          { rating: rev.rating, comment: rev.comment },
+          { upsert: true, new: true }
+        );
+        reviewUpserts += 1;
+      }
+    }
+
+    console.log(
+      `✅ Seed complete: ${demoUsers.length} demo users ready, ${insertedCount} new recipes added (${SEED_RECIPES.length} total seed recipes), ${reviewUpserts} reviews synced.`
+    );
   } catch (error) {
     console.error("❌ Seed failed:", error.message);
     process.exitCode = 1;
