@@ -5,6 +5,7 @@ import { isDbConnected } from "../config/db.js";
 import generateToken, { getJwtSecret } from "../utils/generateToken.js";
 import { validateRegisterInput, validateLoginInput } from "../utils/validators.js";
 import { DEMO_USERS, SEED_RECIPES, SEED_REVIEWS } from "../data/seedData.js";
+import { parsePantryTerms, scoreRecipesByIngredients } from "../utils/ingredientMatcher.js";
 
 const makeId = () => crypto.randomBytes(12).toString("hex");
 
@@ -188,6 +189,25 @@ export const demoFallbackMiddleware = async (req, res, next) => {
         .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
         .map((r) => enrichRecipe(r, store));
       return res.status(200).json(mine);
+    }
+
+    if (path === "/api/recipes/match-ingredients" && method === "POST") {
+      const user = getDemoUserFromReq(req, store);
+      if (!user) return res.status(401).json({ message: "Not authorized, please login to view recipes" });
+
+      const terms = parsePantryTerms(req.body?.ingredients);
+      if (!terms.length) {
+        return res.status(400).json({ message: "Please enter at least one ingredient" });
+      }
+      const limit = Math.min(24, Math.max(1, parseInt(req.body?.limit, 10) || 12));
+      const allEnriched = store.recipes.map((r) => enrichRecipe(r, store));
+      const matched = scoreRecipesByIngredients(allEnriched, terms, limit);
+
+      return res.status(200).json({
+        queryIngredients: terms,
+        totalMatches: matched.length,
+        recipes: matched,
+      });
     }
 
     if (path === "/api/recipes" && method === "GET") {

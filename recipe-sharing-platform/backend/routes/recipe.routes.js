@@ -6,12 +6,14 @@ import {
   updateRecipe,
   deleteRecipe,
   getMyRecipes,
+  matchRecipesByIngredients,
 } from "../controllers/recipe.controller.js";
 import { protect } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
 router.get("/user/my-recipes", protect, getMyRecipes);
+router.post("/match-ingredients", protect, matchRecipesByIngredients);
 
 router.route("/")
   .get(protect, getRecipes)

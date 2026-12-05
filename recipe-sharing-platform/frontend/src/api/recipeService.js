@@ -42,3 +42,11 @@ export const deleteRecipeRequest = async (id) => {
   const { data } = await axiosInstance.delete(`/recipes/${id}`);
   return data;
 };
+
+export const matchRecipesByFridge = async (ingredients, limit = 12) => {
+  const { data } = await axiosInstance.post("/recipes/match-ingredients", {
+    ingredients,
+    limit,
+  });
+  return data;
+};

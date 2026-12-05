@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { FiMenu, FiX, FiUser, FiLogOut, FiPlus, FiShoppingBag } from "react-icons/fi";
+import { FiMenu, FiX, FiUser, FiLogOut, FiPlus, FiShoppingBag, FiHelpCircle } from "react-icons/fi";
 import useAuth from "../../hooks/useAuth";
 import { useShoppingList } from "../../context/ShoppingListContext";
+import { useGuide } from "../../context/GuideContext";
 import ThemeSwitcher from "./ThemeSwitcher";
 
 const Navbar = () => {
   const { user, isAuthenticated, logout } = useAuth();
   const { items, setDrawerOpen } = useShoppingList();
+  const { setGuideOpen } = useGuide();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -42,6 +44,7 @@ const Navbar = () => {
 
             <button
               onClick={() => setDrawerOpen(true)}
+              data-tour="shopping-list"
               className="relative p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:text-primary-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
               aria-label="Open shopping list"
               title="Shopping List"
@@ -52,6 +55,17 @@ const Navbar = () => {
                   {pendingCount}
                 </span>
               )}
+            </button>
+
+            <button
+              onClick={() => setGuideOpen(true)}
+              data-tour="guide-button"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-primary-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
+              aria-label="How to use this page"
+              title="Page Guide & Tour"
+            >
+              <FiHelpCircle size={17} />
+              <span>Guide</span>
             </button>
 
             <ThemeSwitcher />
@@ -100,9 +114,19 @@ const Navbar = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 md:hidden">
+          <div className="flex items-center gap-2 md:hidden">
+            <button
+              onClick={() => setGuideOpen(true)}
+              data-tour="guide-button"
+              className="p-2 rounded-lg text-gray-600 dark:text-gray-300"
+              aria-label="How to use this page"
+              title="Page Guide & Tour"
+            >
+              <FiHelpCircle size={19} />
+            </button>
             <button
               onClick={() => setDrawerOpen(true)}
+              data-tour="shopping-list"
               className="relative p-2 rounded-lg text-gray-600 dark:text-gray-300"
               aria-label="Open shopping list"
             >

@@ -2,7 +2,9 @@ import { useState, useEffect, useCallback } from "react";
 import SearchBar from "../components/common/SearchBar";
 import CategoryFilter from "../components/common/CategoryFilter";
 import RecipeList from "../components/recipe/RecipeList";
+import FridgeMatcherModal from "../components/recipe/FridgeMatcherModal";
 import useDebounce from "../hooks/useDebounce";
+import { useGuide } from "../context/GuideContext";
 import { fetchRecipes } from "../api/recipeService";
 import { DIFFICULTIES, SORT_OPTIONS, TIME_FILTERS } from "../utils/constants";
 
@@ -32,12 +34,14 @@ const writeCache = (key, data) => {
 };
 
 const Home = () => {
+  const { maybeStartFirstTimeTour } = useGuide();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [difficulty, setDifficulty] = useState("All");
   const [maxTime, setMaxTime] = useState("");
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
+  const [fridgeOpen, setFridgeOpen] = useState(false);
 
   const [recipes, setRecipes] = useState([]);
   const [totalRecipes, setTotalRecipes] = useState(0);
@@ -104,6 +108,13 @@ const Home = () => {
     loadRecipes();
   }, [loadRecipes]);
 
+  useEffect(() => {
+    if (!loading && !error && recipes.length > 0) {
+      maybeStartFirstTimeTour();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, error, recipes.length]);
+
   const hasActiveFilters = search || category !== "All" || difficulty !== "All" || maxTime || sort !== "newest";
 
   const clearFilters = () => {
@@ -125,8 +136,21 @@ const Home = () => {
         </p>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
-        <SearchBar value={search} onChange={setSearch} />
+      <div
+        data-tour="search-filters"
+        className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+          <SearchBar value={search} onChange={setSearch} />
+          <button
+            type="button"
+            data-tour="fridge-matcher"
+            onClick={() => setFridgeOpen(true)}
+            className="shrink-0 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300 hover:bg-primary-100 dark:hover:bg-primary-900/40 text-sm font-medium transition"
+          >
+            <span>🧊</span> What&apos;s in My Fridge?
+          </button>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <select
@@ -191,13 +215,17 @@ const Home = () => {
         </div>
       )}
 
-      <RecipeList
-        recipes={recipes}
-        loading={loading}
-        error={error}
-        onRetry={loadRecipes}
-        slowLoading={slowLoading}
-      />
+      <div data-tour="recipe-grid">
+        <RecipeList
+          recipes={recipes}
+          loading={loading}
+          error={error}
+          onRetry={loadRecipes}
+          slowLoading={slowLoading}
+        />
+      </div>
+
+      <FridgeMatcherModal open={fridgeOpen} onClose={() => setFridgeOpen(false)} />
 
       {!loading && !error && totalPages > 1 && (
         <div className="flex justify-center items-center gap-2 mt-10">

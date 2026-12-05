@@ -3,6 +3,7 @@ import Recipe from "../models/Recipe.model.js";
 import Review from "../models/Review.model.js";
 import User from "../models/User.model.js";
 import { deleteFromCloudinary } from "../utils/cloudinaryUpload.js";
+import { parsePantryTerms, scoreRecipesByIngredients } from "../utils/ingredientMatcher.js";
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -303,6 +304,31 @@ export const getMyRecipes = async (req, res, next) => {
 
     const enrichedRecipes = await attachRatingsToRecipes(recipes);
     res.status(200).json(enrichedRecipes);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const matchRecipesByIngredients = async (req, res, next) => {
+  try {
+    const terms = parsePantryTerms(req.body?.ingredients);
+    if (!terms.length) {
+      return res.status(400).json({ message: "Please enter at least one ingredient" });
+    }
+
+    const limit = Math.min(24, Math.max(1, parseInt(req.body?.limit, 10) || 12));
+    const allRecipes = await Recipe.find({})
+      .populate("author", "name avatar")
+      .lean();
+
+    const matched = scoreRecipesByIngredients(allRecipes, terms, limit);
+    const enriched = await attachRatingsToRecipes(matched);
+
+    res.status(200).json({
+      queryIngredients: terms,
+      totalMatches: enriched.length,
+      recipes: enriched,
+    });
   } catch (error) {
     next(error);
   }
