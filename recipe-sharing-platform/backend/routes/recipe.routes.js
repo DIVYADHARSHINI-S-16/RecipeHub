@@ -14,11 +14,11 @@ const router = express.Router();
 router.get("/user/my-recipes", protect, getMyRecipes);
 
 router.route("/")
-  .get(getRecipes)
+  .get(protect, getRecipes)
   .post(protect, createRecipe);
 
 router.route("/:id")
-  .get(getRecipeById)
+  .get(protect, getRecipeById)
   .put(protect, updateRecipe)
   .delete(protect, deleteRecipe);
 

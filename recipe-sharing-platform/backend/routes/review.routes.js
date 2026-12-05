@@ -8,7 +8,7 @@ import { protect } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
-router.get("/:recipeId", getReviewsForRecipe);
+router.get("/:recipeId", protect, getReviewsForRecipe);
 router.post("/:recipeId", protect, createOrUpdateReview);
 router.delete("/:reviewId", protect, deleteReview);
 

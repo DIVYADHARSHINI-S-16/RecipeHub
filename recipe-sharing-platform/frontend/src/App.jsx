@@ -29,10 +29,24 @@ function App() {
               <Navbar />
               <main className="flex-1">
                 <Routes>
-                  <Route path="/" element={<Home />} />
+                  <Route
+                    path="/"
+                    element={
+                      <ProtectedRoute>
+                        <Home />
+                      </ProtectedRoute>
+                    }
+                  />
                   <Route path="/login" element={<Login />} />
                   <Route path="/register" element={<Register />} />
-                  <Route path="/recipes/:id" element={<RecipeDetails />} />
+                  <Route
+                    path="/recipes/:id"
+                    element={
+                      <ProtectedRoute>
+                        <RecipeDetails />
+                      </ProtectedRoute>
+                    }
+                  />
 
                   <Route
                     path="/profile"

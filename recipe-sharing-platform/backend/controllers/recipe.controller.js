@@ -153,7 +153,7 @@ export const getRecipes = async (req, res, next) => {
 
       const populated = await Recipe.populate(aggResult, { path: "author", select: "name avatar" });
 
-      res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
+      res.setHeader("Cache-Control", "private, max-age=30");
       return res.status(200).json({
         recipes: populated,
         totalRecipes: total,
@@ -182,7 +182,7 @@ export const getRecipes = async (req, res, next) => {
 
     const enrichedRecipes = await attachRatingsToRecipes(recipes);
 
-    res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
+    res.setHeader("Cache-Control", "private, max-age=30");
     res.status(200).json({
       recipes: enrichedRecipes,
       totalRecipes: total,
@@ -207,7 +207,7 @@ export const getRecipeById = async (req, res, next) => {
     }
 
     const [enriched] = await attachRatingsToRecipes([recipe]);
-    res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
+    res.setHeader("Cache-Control", "private, max-age=30");
     res.status(200).json(enriched);
   } catch (error) {
     next(error);

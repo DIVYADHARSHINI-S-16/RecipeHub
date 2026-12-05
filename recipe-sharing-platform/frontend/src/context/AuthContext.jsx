@@ -68,8 +68,19 @@ export const AuthProvider = ({ children }) => {
     return data;
   };
 
+  const clearRecipeCache = () => {
+    try {
+      Object.keys(sessionStorage).forEach((key) => {
+        if (key.startsWith("recipehub_cache::")) sessionStorage.removeItem(key);
+      });
+    } catch {
+      // Ignore storage access errors
+    }
+  };
+
   const logout = () => {
     localStorage.removeItem("token");
+    clearRecipeCache();
     syncLocalUser(null);
     toast.success("Logged out successfully");
   };

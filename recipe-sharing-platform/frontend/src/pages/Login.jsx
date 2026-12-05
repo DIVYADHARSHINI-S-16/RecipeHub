@@ -48,7 +48,7 @@ const Login = () => {
       <div className="auth-card">
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Welcome Back 👋</h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-2">Login to continue sharing recipes</p>
+          <p className="text-gray-500 dark:text-gray-400 mt-2">Login to view and share delicious recipes</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">

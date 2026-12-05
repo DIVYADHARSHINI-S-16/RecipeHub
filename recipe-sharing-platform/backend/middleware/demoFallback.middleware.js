@@ -191,6 +191,9 @@ export const demoFallbackMiddleware = async (req, res, next) => {
     }
 
     if (path === "/api/recipes" && method === "GET") {
+      const user = getDemoUserFromReq(req, store);
+      if (!user) return res.status(401).json({ message: "Not authorized, please login to view recipes" });
+
       const { search = "", category = "All", difficulty = "All", maxTime, sort = "newest" } = req.query;
       const page = Math.max(1, parseInt(req.query.page, 10) || 1);
       const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 9));
@@ -236,7 +239,7 @@ export const demoFallbackMiddleware = async (req, res, next) => {
       const start = (page - 1) * limit;
       const paginated = list.slice(start, start + limit).map(({ ingredients, steps, ...summary }) => summary);
 
-      res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
+      res.setHeader("Cache-Control", "private, max-age=30");
       return res.status(200).json({
         recipes: paginated,
         totalRecipes: total,
@@ -281,7 +284,10 @@ export const demoFallbackMiddleware = async (req, res, next) => {
       const recipe = store.recipes.find((r) => r._id === id);
 
       if (method === "GET") {
+        const user = getDemoUserFromReq(req, store);
+        if (!user) return res.status(401).json({ message: "Not authorized, please login to view recipes" });
         if (!recipe) return res.status(404).json({ message: "Recipe not found" });
+        res.setHeader("Cache-Control", "private, max-age=30");
         return res.status(200).json(enrichRecipe(recipe, store, true));
       }
 
@@ -324,6 +330,9 @@ export const demoFallbackMiddleware = async (req, res, next) => {
       const paramId = reviewMatch[1];
 
       if (method === "GET") {
+        const user = getDemoUserFromReq(req, store);
+        if (!user) return res.status(401).json({ message: "Not authorized, please login to view reviews" });
+
         const list = store.reviews
           .filter((rev) => rev.recipe === paramId)
           .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
