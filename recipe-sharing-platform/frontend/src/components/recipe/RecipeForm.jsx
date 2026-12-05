@@ -105,7 +105,9 @@ const RecipeForm = ({ initialData, onSubmit, submitLabel = "Publish Recipe", loa
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <ImageUpload value={form.image} onChange={(val) => handleChange("image", val)} />
+      <div data-tour="form-image">
+        <ImageUpload value={form.image} onChange={(val) => handleChange("image", val)} />
+      </div>
 
       <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Recipe Title</label>
@@ -139,7 +141,7 @@ const RecipeForm = ({ initialData, onSubmit, submitLabel = "Publish Recipe", loa
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div data-tour="form-meta" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Category</label>
           <select
@@ -221,7 +223,7 @@ const RecipeForm = ({ initialData, onSubmit, submitLabel = "Publish Recipe", loa
       </div>
 
       {/* Dietary & Style Tags */}
-      <div>
+      <div data-tour="form-tags">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
           Tags <span className="text-xs text-gray-400 font-normal">(optional)</span>
         </label>
@@ -278,7 +280,7 @@ const RecipeForm = ({ initialData, onSubmit, submitLabel = "Publish Recipe", loa
         )}
       </div>
 
-      <div>
+      <div data-tour="form-ingredients">
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Ingredients</label>
         <div className="space-y-2">
           {form.ingredients.map((ingredient, index) => (

@@ -198,7 +198,7 @@ const Profile = () => {
           </div>
 
           {!isEditing && (
-            <div className="flex sm:flex-col gap-2 shrink-0">
+            <div data-tour="profile-actions" className="flex sm:flex-col gap-2 shrink-0">
               <button
                 onClick={() => setIsEditing(true)}
                 className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-primary-500 hover:text-primary-600 transition text-sm font-medium"
@@ -241,7 +241,7 @@ const Profile = () => {
         )}
       </div>
 
-      <div className="flex items-center gap-2 border-b border-gray-200 dark:border-gray-700 mb-6">
+      <div data-tour="profile-tabs" className="flex items-center gap-2 border-b border-gray-200 dark:border-gray-700 mb-6">
         <button
           onClick={() => setActiveTab("myRecipes")}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition ${

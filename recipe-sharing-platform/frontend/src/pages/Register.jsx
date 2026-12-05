@@ -59,7 +59,7 @@ const Register = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
+          <div data-tour="register-name">
             <div className="relative">
               <FiUser className="absolute left-3 top-3.5 text-gray-400 dark:text-gray-500" />
               <input
@@ -89,7 +89,7 @@ const Register = () => {
             {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
           </div>
 
-          <div>
+          <div data-tour="register-passwords">
             <div className="relative">
               <FiLock className="absolute left-3 top-3.5 text-gray-400 dark:text-gray-500" />
               <input
@@ -133,7 +133,7 @@ const Register = () => {
           </button>
         </form>
 
-        <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-6">
+        <p data-tour="register-login" className="text-center text-sm text-gray-500 dark:text-gray-400 mt-6">
           Already have an account?{" "}
           <Link to="/login" className="text-primary-600 font-semibold hover:underline">
             Login

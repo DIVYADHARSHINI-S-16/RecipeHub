@@ -52,7 +52,7 @@ const Login = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
+          <div data-tour="login-email">
             <div className="relative">
               <FiMail className="absolute left-3 top-3.5 text-gray-400 dark:text-gray-500" />
               <input
@@ -67,7 +67,7 @@ const Login = () => {
             {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
           </div>
 
-          <div>
+          <div data-tour="login-password">
             <div className="relative">
               <FiLock className="absolute left-3 top-3.5 text-gray-400 dark:text-gray-500" />
               <input
@@ -94,7 +94,7 @@ const Login = () => {
           </button>
         </form>
 
-        <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-6">
+        <p data-tour="login-signup" className="text-center text-sm text-gray-500 dark:text-gray-400 mt-6">
           Don't have an account?{" "}
           <Link to="/register" className="text-primary-600 font-semibold hover:underline">
             Sign Up

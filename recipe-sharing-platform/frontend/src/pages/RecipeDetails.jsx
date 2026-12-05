@@ -173,7 +173,7 @@ const RecipeDetails = () => {
           )}
         </div>
 
-        <div className="print:hidden flex flex-wrap gap-2 shrink-0">
+        <div data-tour="details-actions" className="print:hidden flex flex-wrap gap-2 shrink-0">
           <button
             onClick={() => setCookModeOpen(true)}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition text-sm font-medium"
@@ -234,7 +234,10 @@ const RecipeDetails = () => {
               </h2>
             </div>
 
-            <div className="print:hidden flex items-center justify-between bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-2.5 mb-4">
+            <div
+              data-tour="details-servings"
+              className="print:hidden flex items-center justify-between bg-gray-50 dark:bg-gray-900 rounded-xl px-3 py-2.5 mb-4"
+            >
               <span className="text-sm font-medium text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
                 <FiUsers className="text-primary-600" /> Servings
               </span>
@@ -288,6 +291,7 @@ const RecipeDetails = () => {
 
             <button
               type="button"
+              data-tour="details-shopping"
               onClick={() => addIngredients(recipe.title, scaledIngredients)}
               className="print:hidden mt-5 w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 text-primary-600 hover:bg-primary-100 dark:hover:bg-primary-900/40 text-sm font-medium transition"
             >
@@ -318,7 +322,9 @@ const RecipeDetails = () => {
         </div>
       </div>
 
-      <Reviews recipeId={recipe._id} onSummaryChange={setRatingSummary} />
+      <div data-tour="details-reviews">
+        <Reviews recipeId={recipe._id} onSummaryChange={setRatingSummary} />
+      </div>
 
       <CookModeModal
         open={cookModeOpen}
