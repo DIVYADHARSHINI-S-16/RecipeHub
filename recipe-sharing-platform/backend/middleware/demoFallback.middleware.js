@@ -234,8 +234,9 @@ export const demoFallbackMiddleware = async (req, res, next) => {
 
       const total = list.length;
       const start = (page - 1) * limit;
-      const paginated = list.slice(start, start + limit);
+      const paginated = list.slice(start, start + limit).map(({ ingredients, steps, ...summary }) => summary);
 
+      res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
       return res.status(200).json({
         recipes: paginated,
         totalRecipes: total,

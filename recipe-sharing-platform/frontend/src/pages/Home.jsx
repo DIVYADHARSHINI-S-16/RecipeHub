@@ -6,6 +6,31 @@ import useDebounce from "../hooks/useDebounce";
 import { fetchRecipes } from "../api/recipeService";
 import { DIFFICULTIES, SORT_OPTIONS, TIME_FILTERS } from "../utils/constants";
 
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+const getCacheKey = ({ search, category, difficulty, maxTime, sort, page }) =>
+  `recipehub_cache::${JSON.stringify({ search, category, difficulty, maxTime, sort, page })}`;
+
+const readCache = (key) => {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Date.now() - parsed.savedAt > CACHE_TTL_MS) return null;
+    return parsed.data;
+  } catch {
+    return null;
+  }
+};
+
+const writeCache = (key, data) => {
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), data }));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
 const Home = () => {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
@@ -28,32 +53,48 @@ const Home = () => {
   }, [debouncedSearch, category, difficulty, maxTime, sort]);
 
   const loadRecipes = useCallback(async () => {
-    setLoading(true);
+    const queryParams = {
+      search: debouncedSearch,
+      category,
+      difficulty,
+      maxTime,
+      sort,
+      page,
+      limit: 9,
+    };
+    const cacheKey = getCacheKey(queryParams);
+    const cached = readCache(cacheKey);
+
+    if (cached) {
+      setRecipes(cached.recipes);
+      setTotalRecipes(cached.totalRecipes ?? cached.recipes.length);
+      setTotalPages(cached.totalPages);
+      setLoading(false);
+      setError("");
+    } else {
+      setLoading(true);
+    }
+
     setSlowLoading(false);
-    setError("");
-    const slowTimer = setTimeout(() => setSlowLoading(true), 4000);
+    const slowTimer = !cached ? setTimeout(() => setSlowLoading(true), 2500) : null;
 
     try {
-      const data = await fetchRecipes({
-        search: debouncedSearch,
-        category,
-        difficulty,
-        maxTime,
-        sort,
-        page,
-        limit: 9,
-      });
+      const data = await fetchRecipes(queryParams);
       setRecipes(data.recipes);
       setTotalRecipes(data.totalRecipes ?? data.recipes.length);
       setTotalPages(data.totalPages);
+      setError("");
+      writeCache(cacheKey, data);
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          err.friendlyMessage ||
-          "Failed to load recipes. Please try again."
-      );
+      if (!cached) {
+        setError(
+          err.response?.data?.message ||
+            err.friendlyMessage ||
+            "Failed to load recipes. Please try again."
+        );
+      }
     } finally {
-      clearTimeout(slowTimer);
+      if (slowTimer) clearTimeout(slowTimer);
       setSlowLoading(false);
       setLoading(false);
     }

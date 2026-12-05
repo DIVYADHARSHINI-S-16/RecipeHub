@@ -25,6 +25,8 @@ const RecipeCard = ({ recipe }) => {
         <img
           src={recipe.image?.url || fallbackImage}
           alt={recipe.title}
+          loading="lazy"
+          decoding="async"
           onError={(e) => {
             if (e.currentTarget.src !== fallbackImage) e.currentTarget.src = fallbackImage;
           }}

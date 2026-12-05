@@ -12,7 +12,8 @@ export const getReviewsForRecipe = async (req, res, next) => {
     const [reviews, avgResult] = await Promise.all([
       Review.find({ recipe: recipeId })
         .populate("user", "name avatar")
-        .sort({ createdAt: -1 }),
+        .sort({ createdAt: -1 })
+        .lean(),
       Review.aggregate([
         { $match: { recipe: new mongoose.Types.ObjectId(recipeId) } },
         { $group: { _id: "$recipe", avgRating: { $avg: "$rating" }, count: { $sum: 1 } } },

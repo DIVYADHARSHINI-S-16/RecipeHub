@@ -143,7 +143,7 @@ export const getRecipes = async (req, res, next) => {
               },
             },
           },
-          { $project: { reviewsData: 0 } },
+          { $project: { reviewsData: 0, ingredients: 0, steps: 0 } },
           { $sort: { ...sortField, createdAt: -1 } },
           { $skip: skip },
           { $limit: limit },
@@ -153,6 +153,7 @@ export const getRecipes = async (req, res, next) => {
 
       const populated = await Recipe.populate(aggResult, { path: "author", select: "name avatar" });
 
+      res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
       return res.status(200).json({
         recipes: populated,
         totalRecipes: total,
@@ -170,15 +171,18 @@ export const getRecipes = async (req, res, next) => {
 
     const [recipes, total] = await Promise.all([
       Recipe.find(query)
+        .select("-ingredients -steps")
         .populate("author", "name avatar")
         .sort(sortOption)
         .skip(skip)
-        .limit(limit),
+        .limit(limit)
+        .lean(),
       Recipe.countDocuments(query),
     ]);
 
     const enrichedRecipes = await attachRatingsToRecipes(recipes);
 
+    res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
     res.status(200).json({
       recipes: enrichedRecipes,
       totalRecipes: total,
@@ -196,13 +200,14 @@ export const getRecipeById = async (req, res, next) => {
       return res.status(404).json({ message: "Recipe not found" });
     }
 
-    const recipe = await Recipe.findById(req.params.id).populate("author", "name avatar bio");
+    const recipe = await Recipe.findById(req.params.id).populate("author", "name avatar bio").lean();
 
     if (!recipe) {
       return res.status(404).json({ message: "Recipe not found" });
     }
 
     const [enriched] = await attachRatingsToRecipes([recipe]);
+    res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
     res.status(200).json(enriched);
   } catch (error) {
     next(error);
@@ -291,8 +296,10 @@ export const deleteRecipe = async (req, res, next) => {
 export const getMyRecipes = async (req, res, next) => {
   try {
     const recipes = await Recipe.find({ author: req.user._id })
+      .select("-ingredients -steps")
       .populate("author", "name avatar")
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     const enrichedRecipes = await attachRatingsToRecipes(recipes);
     res.status(200).json(enrichedRecipes);

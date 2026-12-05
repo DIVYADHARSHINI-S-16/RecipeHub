@@ -34,7 +34,7 @@ const connectDB = async ({ force = false } = {}) => {
   if (!cached.promise) {
     cached.promise = mongoose
       .connect(uri, {
-        serverSelectionTimeoutMS: 6000,
+        serverSelectionTimeoutMS: 2500,
       })
       .then((conn) => {
         cached.conn = conn.connection;
