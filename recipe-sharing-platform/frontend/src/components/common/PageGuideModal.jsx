@@ -57,8 +57,8 @@ const PAGE_GUIDES = [
         detail: "Click 'Cook Mode' for large step-by-step cards, Screen Wake Lock, arrow-key navigation, and one-click step timers.",
       },
       {
-        title: "Print & Community Reviews",
-        detail: "Click 'Print' for a clean light-mode printout, or scroll down to submit a 1–5 star rating and comment.",
+        title: "Nutrition, Print & Community Reviews",
+        detail: "Check the estimated Calories, Protein, Carbs, and Fat per serving, click 'Print' for a paper-friendly copy, or scroll down to rate and review.",
       },
     ],
   },

@@ -21,9 +21,11 @@ import Loader from "../components/common/Loader";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import Reviews from "../components/recipe/Reviews";
 import CookModeModal from "../components/recipe/CookModeModal";
+import NutritionCard from "../components/recipe/NutritionCard";
 import { fetchRecipeById, deleteRecipeRequest } from "../api/recipeService";
 import { scaleIngredientText } from "../utils/scaleIngredient";
 import { formatCookingTime } from "../utils/formatTime";
+import { estimateRecipeNutrition } from "../utils/estimateNutrition";
 import useAuth from "../hooks/useAuth";
 import { useShoppingList } from "../context/ShoppingListContext";
 
@@ -92,6 +94,7 @@ const RecipeDetails = () => {
   const increaseServings = () => setServings((prev) => Math.min(50, prev + 1));
 
   const scaledIngredients = recipe.ingredients.map((ing) => scaleIngredientText(ing, ratio));
+  const nutrition = estimateRecipeNutrition(recipe.ingredients, baseServings);
 
   const handlePrint = () => {
     const wasDark = document.documentElement.classList.contains("dark");
@@ -149,6 +152,11 @@ const RecipeDetails = () => {
             <span className="print:hidden flex items-center gap-1.5">
               <FiUsers className="text-primary-600" /> Serves {baseServings}
             </span>
+            {nutrition.calories > 0 && (
+              <span className="print:text-black flex items-center gap-1 font-medium text-primary-600">
+                ~{nutrition.calories} kcal / serving
+              </span>
+            )}
             {ratingSummary.reviewCount > 0 && (
               <span className="print:hidden flex items-center gap-1 text-amber-500 font-medium">
                 <FiStar className="fill-amber-400" /> {ratingSummary.averageRating} ({ratingSummary.reviewCount})
@@ -298,6 +306,8 @@ const RecipeDetails = () => {
               <FiShoppingBag size={15} /> Add to Shopping List
             </button>
           </div>
+
+          <NutritionCard nutrition={nutrition} />
         </div>
 
         <div className="md:col-span-2">
