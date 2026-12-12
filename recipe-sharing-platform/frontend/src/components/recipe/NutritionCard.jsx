@@ -17,7 +17,7 @@ const NutritionCard = ({ nutrition }) => {
   ];
 
   return (
-    <div className="print:shadow-none print:border print:border-gray-300 print:bg-white bg-white dark:bg-gray-800 rounded-2xl shadow-md p-5 mt-6">
+    <div className="print:shadow-none print:border print:border-gray-300 print:bg-white bg-white dark:bg-gray-800 rounded-2xl shadow-md p-5">
       <div className="flex items-center justify-between mb-3">
         <h2 className="print:text-black text-base font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
           <FiActivity className="text-primary-600" /> Nutrition Facts

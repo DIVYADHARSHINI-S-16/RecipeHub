@@ -235,7 +235,8 @@ const RecipeDetails = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
         <div className="md:col-span-1">
-          <div className="print:static print:shadow-none print:border print:border-gray-300 print:bg-white bg-white dark:bg-gray-800 rounded-2xl shadow-md p-5 sticky top-20">
+          <div className="print:static print:max-h-none print:overflow-visible md:sticky md:top-20 md:self-start md:max-h-[calc(100vh-6rem)] md:overflow-y-auto md:pr-1 space-y-6">
+            <div className="print:shadow-none print:border print:border-gray-300 print:bg-white bg-white dark:bg-gray-800 rounded-2xl shadow-md p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="print:text-black text-lg font-bold text-gray-800 dark:text-gray-100">
                 Ingredients
@@ -308,6 +309,7 @@ const RecipeDetails = () => {
           </div>
 
           <NutritionCard nutrition={nutrition} />
+          </div>
         </div>
 
         <div className="md:col-span-2">
