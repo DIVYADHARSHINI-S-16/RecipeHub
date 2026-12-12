@@ -89,7 +89,7 @@ const TOUR_BY_PAGE = {
     {
       selector: '[data-tour="form-ingredients"]',
       title: "Refine Ingredients & Steps",
-      body: "Add, reorder text, or remove ingredients and steps, then click Save Changes.",
+      body: "Add, edit, or remove ingredients and steps, then click Save Changes.",
     },
   ],
   profile: [
@@ -177,14 +177,14 @@ const OnboardingTour = () => {
       el.scrollIntoView({ behavior: "auto", block: "center" });
     }
 
+    const raf = requestAnimationFrame(measureTarget);
     const t1 = setTimeout(measureTarget, 80);
-    const t2 = setTimeout(measureTarget, 300);
     window.addEventListener("resize", measureTarget);
     window.addEventListener("scroll", measureTarget, true);
 
     return () => {
+      cancelAnimationFrame(raf);
       clearTimeout(t1);
-      clearTimeout(t2);
       window.removeEventListener("resize", measureTarget);
       window.removeEventListener("scroll", measureTarget, true);
     };
@@ -203,10 +203,10 @@ const OnboardingTour = () => {
         onClick={closeTour}
       />
 
-      {/* Spotlight highlight ring */}
+      {/* Spotlight highlight ring (instant snap so step transitions stay crisp) */}
       {rect && (
         <div
-          className="fixed rounded-xl ring-4 ring-primary-500 bg-transparent pointer-events-none transition-all duration-200"
+          className="fixed rounded-xl ring-4 ring-primary-500 bg-transparent pointer-events-none"
           style={{
             top: Math.max(4, rect.top - 4),
             left: Math.max(4, rect.left - 4),
@@ -228,6 +228,7 @@ const OnboardingTour = () => {
             Tour • Step {tourStep + 1} of {steps.length}
           </span>
           <button
+            type="button"
             onClick={closeTour}
             className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1"
             aria-label="Skip tour"
@@ -243,15 +244,31 @@ const OnboardingTour = () => {
 
         <div className="flex items-center justify-between mt-5">
           <button
+            type="button"
             onClick={closeTour}
             className="text-xs font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400"
           >
             Skip Tour
           </button>
 
+          <div className="flex items-center gap-1.5">
+            {steps.map((s, idx) => (
+              <button
+                key={s.title}
+                type="button"
+                onClick={() => setTourStep(idx)}
+                aria-label={`Go to tour step ${idx + 1}`}
+                className={`h-2 rounded-full transition-all ${
+                  idx === tourStep ? "w-5 bg-primary-600" : "w-2 bg-gray-300 dark:bg-gray-600"
+                }`}
+              />
+            ))}
+          </div>
+
           <div className="flex items-center gap-2">
             {tourStep > 0 && (
               <button
+                type="button"
                 onClick={() => setTourStep((s) => Math.max(0, s - 1))}
                 className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-xs font-medium text-gray-700 dark:text-gray-200"
               >
@@ -261,6 +278,7 @@ const OnboardingTour = () => {
 
             {!isLast ? (
               <button
+                type="button"
                 onClick={() => setTourStep((s) => Math.min(steps.length - 1, s + 1))}
                 className="flex items-center gap-1 px-4 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-xs font-medium transition"
               >
@@ -268,6 +286,7 @@ const OnboardingTour = () => {
               </button>
             ) : (
               <button
+                type="button"
                 onClick={closeTour}
                 className="flex items-center gap-1 px-4 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-medium transition"
               >

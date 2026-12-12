@@ -1,6 +1,6 @@
 import { createContext, useContext, useState } from "react";
 
-const TOUR_STORAGE_KEY = "recipehub_tour_completed";
+const HOME_TOUR_STORAGE_KEY = "recipehub_home_tour_seen";
 
 export const detectPageKey = (pathname = "/") => {
   const clean = (pathname || "/").replace(/\/+$/, "") || "/";
@@ -21,17 +21,17 @@ export const GuideProvider = ({ children }) => {
   const [tourStep, setTourStep] = useState(0);
   const [tourPageKey, setTourPageKey] = useState("home");
 
-  const hasCompletedTour = () => {
+  const hasSeenHomeTour = () => {
     try {
-      return localStorage.getItem(TOUR_STORAGE_KEY) === "true";
+      return localStorage.getItem(HOME_TOUR_STORAGE_KEY) === "true";
     } catch {
       return true;
     }
   };
 
-  const markTourCompleted = () => {
+  const markHomeTourSeen = () => {
     try {
-      localStorage.setItem(TOUR_STORAGE_KEY, "true");
+      localStorage.setItem(HOME_TOUR_STORAGE_KEY, "true");
     } catch {
       // Ignore storage errors
     }
@@ -45,7 +45,7 @@ export const GuideProvider = ({ children }) => {
   };
 
   const maybeStartFirstTimeTour = () => {
-    if (!hasCompletedTour()) {
+    if (!hasSeenHomeTour()) {
       setTourPageKey("home");
       setTourStep(0);
       setTourActive(true);
@@ -53,8 +53,10 @@ export const GuideProvider = ({ children }) => {
   };
 
   const closeTour = () => {
+    if (tourPageKey === "home") {
+      markHomeTourSeen();
+    }
     setTourActive(false);
-    markTourCompleted();
   };
 
   return (

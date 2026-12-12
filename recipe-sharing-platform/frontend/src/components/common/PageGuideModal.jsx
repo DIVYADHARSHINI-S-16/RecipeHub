@@ -13,31 +13,29 @@ import {
   FiPlay,
 } from "react-icons/fi";
 import { useGuide, detectPageKey } from "../../context/GuideContext";
+import useAuth from "../../hooks/useAuth";
 
 const PAGE_GUIDES = [
   {
     id: "home",
     label: "Home",
     route: "/",
+    requiresAuth: true,
     icon: FiSearch,
     title: "Home — Discover & Match Recipes",
-    summary: "Browse all 80+ recipes, filter by category/difficulty/time, or match ingredients from your fridge.",
+    summary: "Browse the 80-recipe catalog, combine search + filters, and match ingredients from your pantry.",
     steps: [
       {
-        title: "1. Search by Dish, Ingredient, or Tag",
-        detail: "Type keywords like 'garlic', 'pasta', or 'Quick' in the search bar to filter recipes instantly.",
+        title: "Search & Filter Bar",
+        detail: "Search by dish name, ingredient, or tag, and narrow results by Easy/Medium/Hard difficulty, max cooking time, sort order, or category.",
       },
       {
-        title: "2. Filter by Category, Difficulty & Time",
-        detail: "Use the Easy/Medium/Hard dropdown, Under 15m/30m/1 hr filter, Sort menu, and category pills.",
+        title: "What's in My Fridge?",
+        detail: "Tap the Fridge button next to search, select staples you already own, and rank recipes by match percentage.",
       },
       {
-        title: "3. What's in My Fridge?",
-        detail: "Click 'What's in My Fridge?' to select ingredients you have at home and see recipes ranked by match % plus missing items.",
-      },
-      {
-        title: "4. Save Favorites & Open Details",
-        detail: "Tap the heart icon on any card to save it, or click a recipe card to open Cook Mode, scaling, and reviews.",
+        title: "Quick Actions on Cards",
+        detail: "Click the heart corner button to bookmark a recipe, or click anywhere on the card to open its full instructions.",
       },
     ],
   },
@@ -45,25 +43,22 @@ const PAGE_GUIDES = [
     id: "details",
     label: "Recipe Details",
     route: null,
+    requiresAuth: true,
     icon: FiBookOpen,
-    title: "Recipe Details — Scale, Cook & Shop",
-    summary: "Adjust serving sizes automatically, launch hands-free Cook Mode, print cleanly, or collect groceries.",
+    title: "Recipe Details — Scale, Cook & Review",
+    summary: "Customize portion sizes, start hands-free Cook Mode, build a grocery list, and rate dishes.",
     steps: [
       {
-        title: "1. Scale Servings Dynamically",
-        detail: "Click '-' or '+' in the Ingredients card to recalculate quantities and fractions for your exact number of guests.",
+        title: "Servings Scaler & Shopping List",
+        detail: "Use '-' and '+' to resize ingredient quantities, then click 'Add to Shopping List' to save those exact amounts to your Shopping Bag.",
       },
       {
-        title: "2. Add to Shopping List",
-        detail: "Click 'Add to Shopping List' to copy the scaled ingredients straight into your Shopping Bag drawer.",
+        title: "Hands-Free Cook Mode",
+        detail: "Click 'Cook Mode' for large step-by-step cards, Screen Wake Lock, arrow-key navigation, and one-click step timers.",
       },
       {
-        title: "3. Launch Cook Mode",
-        detail: "Click 'Cook Mode' for a full-screen step-by-step view with Screen Wake Lock, arrow-key navigation, and one-click step timers.",
-      },
-      {
-        title: "4. Rate, Review & Print",
-        detail: "Scroll down to submit a 1–5 star review, or click 'Print' for a clean paper-friendly layout.",
+        title: "Print & Community Reviews",
+        detail: "Click 'Print' for a clean light-mode printout, or scroll down to submit a 1–5 star rating and comment.",
       },
     ],
   },
@@ -71,21 +66,22 @@ const PAGE_GUIDES = [
     id: "create",
     label: "Create Recipe",
     route: "/recipes/create",
+    requiresAuth: true,
     icon: FiPlusCircle,
-    title: "Create Recipe — Share a New Dish",
-    summary: "Publish a new recipe with a photo, difficulty level, tags, ingredients, and numbered preparation steps.",
+    title: "Create Recipe — Publish a New Dish",
+    summary: "Share a recipe with a cover photo, difficulty badge, tags, ingredients, and numbered steps.",
     steps: [
       {
-        title: "1. Upload a Photo",
-        detail: "Drag and drop or click the upload area to attach a JPG, PNG, or WEBP photo (up to 5MB).",
+        title: "Cover Photo Upload",
+        detail: "Drag and drop a JPG, PNG, or WEBP image (up to 5MB) to upload it to Cloudinary.",
       },
       {
-        title: "2. Set Category, Difficulty & Time",
-        detail: "Choose a category, Easy/Medium/Hard difficulty, hours & minutes, servings, and optional tags.",
+        title: "Metadata & Tags",
+        detail: "Pick category, Easy/Medium/Hard level, hours + minutes, servings, and optional tags like 'High Protein' or 'One-Pot'.",
       },
       {
-        title: "3. Add Ingredients & Steps",
-        detail: "Start ingredients with quantities (e.g. '1 1/2 cups flour') for automatic scaling, and include durations in steps (e.g. '12 minutes') for Cook Mode timers.",
+        title: "Quantities & Step Durations",
+        detail: "Begin ingredients with numbers (e.g. '1 1/2 cups flour') for scaling, and include times in steps (e.g. '12 minutes') to enable auto-timers.",
       },
     ],
   },
@@ -93,17 +89,18 @@ const PAGE_GUIDES = [
     id: "edit",
     label: "Edit Recipe",
     route: null,
+    requiresAuth: true,
     icon: FiEdit3,
-    title: "Edit Recipe — Update Your Dish",
-    summary: "Modify any recipe you authored—update photos, ingredients, steps, difficulty, or tags and save.",
+    title: "Edit Recipe — Revise Your Dish",
+    summary: "Only the recipe author can open this page to refine ingredients, swap photos, or adjust timings.",
     steps: [
       {
-        title: "1. Replace or Keep Your Photo",
-        detail: "Hover over the existing image and click 'Remove Image' if you want to upload a new photo.",
+        title: "Swap or Keep Cover Photo",
+        detail: "Hover over your existing recipe image and click 'Remove Image' if you want to upload a replacement.",
       },
       {
-        title: "2. Adjust Details & Lists",
-        detail: "Add, edit, or remove ingredients, preparation steps, and tags, then click 'Save Changes'.",
+        title: "Save Updates",
+        detail: "Modify any field, add or delete ingredient/step rows, and click 'Save Changes' to update the recipe immediately.",
       },
     ],
   },
@@ -111,17 +108,18 @@ const PAGE_GUIDES = [
     id: "profile",
     label: "Profile",
     route: "/profile",
+    requiresAuth: true,
     icon: FiUser,
-    title: "Profile — Your Kitchen Hub",
-    summary: "Manage your name/bio, change your password, edit or delete your recipes, and view saved favorites.",
+    title: "Profile — Manage Account & Collections",
+    summary: "Update your personal bio, change your password, and switch between authored and saved recipes.",
     steps: [
       {
-        title: "1. Edit Profile & Password",
-        detail: "Click 'Edit Profile' to update your name/bio or 'Password' to set a new password.",
+        title: "Account Settings",
+        detail: "Use 'Edit Profile' to change your display name or bio (up to 200 chars), or 'Password' to update your login credentials.",
       },
       {
-        title: "2. My Recipes vs. Saved Recipes",
-        detail: "Switch tabs below your profile card to manage recipes you published or revisit recipes you hearted.",
+        title: "My Recipes vs. Saved Recipes",
+        detail: "Toggle between the two tabs below your card to edit/delete recipes you posted or view recipes you hearted.",
       },
     ],
   },
@@ -129,21 +127,18 @@ const PAGE_GUIDES = [
     id: "login",
     label: "Login",
     route: "/login",
+    requiresAuth: false,
     icon: FiLogIn,
-    title: "Login — Access Recipes & Features",
-    summary: "Sign in with your RecipeHub account to browse all 80+ recipes, use the Fridge Matcher, and save favorites.",
+    title: "Login — Access Your Kitchen",
+    summary: "Sign in to view all 80+ recipes, bookmark favorites, leave reviews, and publish dishes.",
     steps: [
       {
-        title: "1. Enter Your Email & Password",
-        detail: "Type your registered email and password. Use the eye icon inside the password box to verify your typing.",
+        title: "Email & Password",
+        detail: "Enter your registered email and password. Click the eye icon on the right side of the password box to reveal or hide characters.",
       },
       {
-        title: "2. New User? Create an Account",
-        detail: "Click 'Sign Up' below the button if you haven't created an account yet—it takes 15 seconds.",
-      },
-      {
-        title: "3. Automatic Redirect",
-        detail: "After logging in, you'll be taken straight to the recipes page (or the shared recipe link you opened).",
+        title: "New Chef? Switch to Sign Up",
+        detail: "Use the 'Sign Up' link under the form if you haven't created a RecipeHub account yet.",
       },
     ],
   },
@@ -151,21 +146,18 @@ const PAGE_GUIDES = [
     id: "register",
     label: "Sign Up",
     route: "/register",
+    requiresAuth: false,
     icon: FiUserPlus,
-    title: "Sign Up — Create Your Chef Account",
-    summary: "Register a free account to unlock all recipes, Cook Mode, Shopping List, reviews, and recipe publishing.",
+    title: "Sign Up — Join RecipeHub",
+    summary: "Create a personal chef account in seconds to unlock browsing, saving, and publishing.",
     steps: [
       {
-        title: "1. Fill Name & Valid Email",
-        detail: "Enter a display name (at least 2 characters) and your email address.",
+        title: "Display Name & Email",
+        detail: "Provide a display name (minimum 2 characters) that appears on recipes you publish and a valid email address.",
       },
       {
-        title: "2. Choose & Confirm Password",
-        detail: "Pick a password with at least 6 characters and re-type it in the confirmation box.",
-      },
-      {
-        title: "3. Start Exploring",
-        detail: "Click 'Sign Up' to log in automatically and begin exploring recipes.",
+        title: "Password Confirmation",
+        detail: "Create a password (at least 6 characters) and enter the exact same password in 'Confirm Password' before submitting.",
       },
     ],
   },
@@ -173,6 +165,7 @@ const PAGE_GUIDES = [
 
 const PageGuideModal = () => {
   const { guideOpen, setGuideOpen, startTour } = useGuide();
+  const { isAuthenticated } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -187,8 +180,11 @@ const PageGuideModal = () => {
 
   if (!guideOpen) return null;
 
-  const currentGuide = PAGE_GUIDES.find((g) => g.id === activeTab) || PAGE_GUIDES[0];
+  const selectedGuide = PAGE_GUIDES.find((g) => g.id === activeTab) || PAGE_GUIDES[0];
   const isViewingCurrentPage = activeTab === currentPageKey;
+  const canLaunchSelectedTour =
+    isViewingCurrentPage ||
+    (Boolean(selectedGuide.route) && (!selectedGuide.requiresAuth || isAuthenticated));
 
   const handleStartTour = () => {
     if (isViewingCurrentPage) {
@@ -196,12 +192,10 @@ const PageGuideModal = () => {
       return;
     }
 
-    if (currentGuide.route) {
+    if (selectedGuide.route && (!selectedGuide.requiresAuth || isAuthenticated)) {
       setGuideOpen(false);
-      navigate(currentGuide.route);
-      setTimeout(() => startTour(currentGuide.id), 250);
-    } else {
-      startTour(currentPageKey);
+      navigate(selectedGuide.route);
+      setTimeout(() => startTour(selectedGuide.id), 250);
     }
   };
 
@@ -217,9 +211,9 @@ const PageGuideModal = () => {
                 How to Use This Page
               </h2>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Showing guide for:{" "}
-                <span className="font-semibold text-primary-600">{currentGuide.label}</span>
-                {isViewingCurrentPage && " (Your Current Page)"}
+                Viewing guide for{" "}
+                <span className="font-semibold text-primary-600">{selectedGuide.label}</span>
+                {isViewingCurrentPage && " • Current Page"}
               </p>
             </div>
           </div>
@@ -233,8 +227,8 @@ const PageGuideModal = () => {
           </button>
         </div>
 
-        {/* Page Switcher Tabs */}
-        <div className="flex items-center gap-1.5 px-6 py-3 bg-gray-50 dark:bg-gray-800/60 border-b border-gray-100 dark:border-gray-800 overflow-x-auto scrollbar-hide">
+        {/* Page Switcher Tabs (wrapped so all pages stay visible) */}
+        <div className="flex flex-wrap items-center gap-1.5 px-6 py-3 bg-gray-50 dark:bg-gray-800/60 border-b border-gray-100 dark:border-gray-800">
           {PAGE_GUIDES.map((g) => {
             const Icon = g.icon;
             const active = g.id === activeTab;
@@ -242,11 +236,12 @@ const PageGuideModal = () => {
             return (
               <button
                 key={g.id}
+                type="button"
                 onClick={() => setActiveTab(g.id)}
-                className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
                   active
                     ? "bg-primary-600 text-white shadow-sm"
-                    : "text-gray-600 dark:text-gray-300 hover:bg-gray-200/60 dark:hover:bg-gray-700"
+                    : "text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-700"
                 }`}
               >
                 <Icon size={13} />
@@ -268,15 +263,15 @@ const PageGuideModal = () => {
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           <div>
             <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100">
-              {currentGuide.title}
+              {selectedGuide.title}
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              {currentGuide.summary}
+              {selectedGuide.summary}
             </p>
           </div>
 
           <div className="space-y-3">
-            {currentGuide.steps.map((step) => (
+            {selectedGuide.steps.map((step) => (
               <div
                 key={step.title}
                 className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-800/40"
@@ -294,19 +289,27 @@ const PageGuideModal = () => {
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3">
-          <button
-            onClick={handleStartTour}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium transition"
-          >
-            <FiPlay size={14} />
-            {isViewingCurrentPage
-              ? `Start ${currentGuide.label} Interactive Tour`
-              : currentGuide.route
-              ? `Go to ${currentGuide.label} & Start Tour`
-              : `Start Current Page Tour`}
-          </button>
+          {canLaunchSelectedTour ? (
+            <button
+              type="button"
+              onClick={handleStartTour}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium transition"
+            >
+              <FiPlay size={14} />
+              {isViewingCurrentPage
+                ? `Start ${selectedGuide.label} Interactive Tour`
+                : `Go to ${selectedGuide.label} & Start Tour`}
+            </button>
+          ) : (
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {!isAuthenticated && selectedGuide.requiresAuth
+                ? `Sign in to launch the ${selectedGuide.label} interactive tour.`
+                : `Open a recipe first to run the ${selectedGuide.label} interactive tour.`}
+            </span>
+          )}
 
           <button
+            type="button"
             onClick={() => setGuideOpen(false)}
             className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-600 dark:text-gray-300 hover:border-primary-500 transition"
           >

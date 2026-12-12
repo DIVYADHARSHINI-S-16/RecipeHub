@@ -1,6 +1,7 @@
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
+import mongoose from "mongoose";
 import connectDB, { isDbConnected, getLastDbError } from "./config/db.js";
 import authRoutes from "./routes/auth.routes.js";
 import recipeRoutes from "./routes/recipe.routes.js";
@@ -65,8 +66,21 @@ app.get("/", (req, res) => {
   res.status(200).json(getHealthPayload());
 });
 
-app.get("/api/health", (req, res) => {
-  const payload = getHealthPayload();
+app.get("/api/health", async (req, res) => {
+  let dbPing = null;
+  if (req.query.pingDb === "true" && isDbConnected()) {
+    try {
+      await mongoose.connection.db.admin().ping();
+      dbPing = "ok";
+    } catch (err) {
+      dbPing = `error: ${err.message}`;
+    }
+  }
+
+  const payload = {
+    ...getHealthPayload(),
+    ...(dbPing ? { dbPing } : {}),
+  };
   const statusCode = payload.database === "disconnected" ? 503 : 200;
   res.status(statusCode).json(payload);
 });

@@ -1,0 +1,21 @@
+name: Keep RecipeHub Alive
+
+on:
+  schedule:
+    # Ping every 14 minutes to prevent Render free-tier sleep and keep MongoDB Atlas active
+    - cron: "*/14 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render Backend & DB
+        continue-on-error: true
+        run: |
+          curl -fsS --max-time 45 "https://recipehub-backend-fli6.onrender.com/api/health?pingDb=true" || true
+
+      - name: Ping Vercel Frontend / API
+        continue-on-error: true
+        run: |
+          curl -fsS --max-time 20 "https://recipe-hub-omega-five.vercel.app/api/health?pingDb=true" > /dev/null || true
