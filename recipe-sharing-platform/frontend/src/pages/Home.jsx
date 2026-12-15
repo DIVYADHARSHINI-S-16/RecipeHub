@@ -166,11 +166,8 @@ const Home = () => {
         </p>
       </div>
 
-      <div
-        data-tour="search-filters"
-        className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-5"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+      <div data-tour="search-filters" className="flex flex-col gap-3 mb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <SearchBar value={search} onChange={setSearch} />
           <button
             type="button"
@@ -182,7 +179,7 @@ const Home = () => {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
           <select
             value={chef}
             onChange={(e) => {

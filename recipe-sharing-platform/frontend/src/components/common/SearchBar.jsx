@@ -2,7 +2,7 @@ import { FiSearch, FiX } from "react-icons/fi";
 
 const SearchBar = ({ value, onChange }) => {
   return (
-    <div className="relative w-full sm:max-w-md">
+    <div className="relative w-full flex-1">
       <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
       <input
         type="text"
