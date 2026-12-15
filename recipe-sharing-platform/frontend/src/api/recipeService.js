@@ -4,6 +4,8 @@ export const fetchRecipes = async ({
   search = "",
   category = "All",
   difficulty = "All",
+  foodStyle = "All",
+  chef = "All",
   maxTime = "",
   sort = "newest",
   page = 1,
@@ -14,6 +16,8 @@ export const fetchRecipes = async ({
   if (search.trim()) params.search = search.trim();
   if (category && category !== "All") params.category = category;
   if (difficulty && difficulty !== "All") params.difficulty = difficulty;
+  if (foodStyle && foodStyle !== "All") params.foodStyle = foodStyle;
+  if (chef && chef !== "All") params.chef = chef;
   if (maxTime) params.maxTime = maxTime;
   if (sort) params.sort = sort;
   params.page = page;
@@ -23,8 +27,14 @@ export const fetchRecipes = async ({
   return data;
 };
 
-export const fetchRecipeById = async (id) => {
-  const { data } = await axiosInstance.get(`/recipes/${id}`);
+export const fetchChefs = async () => {
+  const { data } = await axiosInstance.get("/recipes/chefs");
+  return data;
+};
+
+export const fetchRecipeById = async (id, accessCode = "") => {
+  const params = accessCode ? { access: accessCode } : {};
+  const { data } = await axiosInstance.get(`/recipes/${id}`, { params });
   return data;
 };
 

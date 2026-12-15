@@ -22,6 +22,11 @@ const MyRecipeCard = ({ recipe, onDelete }) => {
         <span className="absolute top-3 left-3 bg-primary-600 text-white text-xs font-semibold px-3 py-1 rounded-full">
           {recipe.category}
         </span>
+        {recipe.visibility && recipe.visibility !== "public" && (
+          <span className="absolute top-3 right-3 bg-gray-900/80 backdrop-blur-sm text-white text-[11px] font-medium px-2.5 py-0.5 rounded-full">
+            {recipe.visibility === "private" ? "🔒 Private" : "👥 Shared"}
+          </span>
+        )}
       </Link>
 
       <div className="p-4 flex flex-col flex-1">

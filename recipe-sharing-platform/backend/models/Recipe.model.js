@@ -61,6 +61,37 @@ const recipeSchema = new mongoose.Schema(
       enum: ["Easy", "Medium", "Hard"],
       default: "Medium",
     },
+    foodStyle: {
+      type: String,
+      enum: [
+        "Home-Style",
+        "Traditional",
+        "Quick & Easy",
+        "Healthy / Light",
+        "Gourmet / Restaurant",
+        "Street Food",
+        "Fusion",
+        "Festive / Comfort",
+      ],
+      default: "Home-Style",
+    },
+    visibility: {
+      type: String,
+      enum: ["public", "private", "shared"],
+      default: "public",
+    },
+    sharedWith: {
+      type: [String],
+      default: [],
+    },
+    shareCode: {
+      type: String,
+      default: "",
+    },
+    isSuperseded: {
+      type: Boolean,
+      default: false,
+    },
     tags: {
       type: [String],
       default: [],

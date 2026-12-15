@@ -1,12 +1,23 @@
 import mongoose from "mongoose";
 import Review from "../models/Review.model.js";
 import Recipe from "../models/Recipe.model.js";
+import { moderateText } from "../utils/contentModeration.js";
+import { canUserAccessRecipe } from "../utils/recipeQuality.js";
 
 export const getReviewsForRecipe = async (req, res, next) => {
   try {
     const { recipeId } = req.params;
     if (!mongoose.Types.ObjectId.isValid(recipeId)) {
       return res.status(404).json({ message: "Recipe not found" });
+    }
+
+    const recipe = await Recipe.findById(recipeId).lean();
+    if (!recipe) {
+      return res.status(404).json({ message: "Recipe not found" });
+    }
+
+    if (!canUserAccessRecipe(recipe, req.user, req.query.access)) {
+      return res.status(403).json({ message: "Not authorized to view reviews for this private recipe" });
     }
 
     const [reviews, avgResult] = await Promise.all([
@@ -43,9 +54,18 @@ export const createOrUpdateReview = async (req, res, next) => {
       return res.status(400).json({ message: "Rating must be between 1 and 5" });
     }
 
-    const recipe = await Recipe.findById(recipeId);
+    const mod = moderateText(comment, "Review comment");
+    if (!mod.valid) {
+      return res.status(400).json({ message: mod.message });
+    }
+
+    const recipe = await Recipe.findById(recipeId).lean();
     if (!recipe) {
       return res.status(404).json({ message: "Recipe not found" });
+    }
+
+    if (!canUserAccessRecipe(recipe, req.user, req.query.access || req.body?.access)) {
+      return res.status(403).json({ message: "Not authorized to review this private recipe" });
     }
 
     const review = await Review.findOneAndUpdate(

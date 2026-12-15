@@ -11,6 +11,23 @@ export const CATEGORIES = [
 
 export const DIFFICULTIES = ["Easy", "Medium", "Hard"];
 
+export const FOOD_STYLES = [
+  "Home-Style",
+  "Traditional",
+  "Quick & Easy",
+  "Healthy / Light",
+  "Gourmet / Restaurant",
+  "Street Food",
+  "Fusion",
+  "Festive / Comfort",
+];
+
+export const VISIBILITY_OPTIONS = [
+  { value: "public", label: "Public (Everyone)" },
+  { value: "shared", label: "Family & Known Persons" },
+  { value: "private", label: "Private (Only Me)" },
+];
+
 export const SORT_OPTIONS = [
   { value: "newest", label: "Newest First" },
   { value: "rating", label: "Top Rated" },

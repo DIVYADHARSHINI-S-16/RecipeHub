@@ -5,7 +5,7 @@ import StarRating from "../common/StarRating";
 import { getReviewsForRecipe, submitReview, deleteReviewRequest } from "../../api/reviewService";
 import useAuth from "../../hooks/useAuth";
 
-const Reviews = ({ recipeId, onSummaryChange }) => {
+const Reviews = ({ recipeId, accessCode = "", onSummaryChange }) => {
   const { user, isAuthenticated } = useAuth();
 
   const [reviews, setReviews] = useState([]);
@@ -20,7 +20,7 @@ const Reviews = ({ recipeId, onSummaryChange }) => {
   const loadReviews = async () => {
     setLoading(true);
     try {
-      const data = await getReviewsForRecipe(recipeId);
+      const data = await getReviewsForRecipe(recipeId, accessCode);
       setReviews(data.reviews);
       setAverageRating(data.averageRating);
       setTotalReviews(data.totalReviews);
@@ -57,7 +57,7 @@ const Reviews = ({ recipeId, onSummaryChange }) => {
 
     setSubmitting(true);
     try {
-      await submitReview(recipeId, { rating: myRating, comment: myComment });
+      await submitReview(recipeId, { rating: myRating, comment: myComment }, accessCode);
       toast.success("Review submitted");
       loadReviews();
     } catch (error) {

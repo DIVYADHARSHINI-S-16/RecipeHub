@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import {
   FiClock,
   FiUser,
@@ -15,6 +15,7 @@ import {
   FiStar,
   FiPlay,
   FiShoppingBag,
+  FiShare2,
 } from "react-icons/fi";
 import toast from "react-hot-toast";
 import Loader from "../components/common/Loader";
@@ -31,6 +32,8 @@ import { useShoppingList } from "../context/ShoppingListContext";
 
 const RecipeDetails = () => {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const accessCode = searchParams.get("access") || "";
   const navigate = useNavigate();
   const { user, isAuthenticated, isFavorited, toggleFavorite } = useAuth();
   const { addIngredients } = useShoppingList();
@@ -50,22 +53,22 @@ const RecipeDetails = () => {
     const load = async () => {
       setLoading(true);
       try {
-        const data = await fetchRecipeById(id);
+        const data = await fetchRecipeById(id, accessCode);
         setRecipe(data);
         setServings(data.servings || 4);
         setRatingSummary({
           averageRating: data.averageRating || 0,
           reviewCount: data.reviewCount || 0,
         });
-      } catch {
-        toast.error("Recipe not found");
+      } catch (err) {
+        toast.error(err.response?.data?.message || "Recipe not found");
         navigate("/");
       } finally {
         setLoading(false);
       }
     };
     load();
-  }, [id, navigate]);
+  }, [id, accessCode, navigate]);
 
   const handleDelete = async () => {
     setDeleting(true);
@@ -143,9 +146,23 @@ const RecipeDetails = () => {
             {recipe.title}
           </h1>
           <div className="print:text-black flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400 mt-3">
-            <span className="flex items-center gap-1.5">
+            <Link
+              to={recipe.author?._id ? `/?chef=${recipe.author._id}` : "/"}
+              className="flex items-center gap-1.5 hover:text-primary-600 transition"
+              title="View all recipes by this chef"
+            >
               <FiUser className="text-primary-600" /> {recipe.author?.name || "Unknown"}
-            </span>
+            </Link>
+            {recipe.foodStyle && (
+              <span className="print:text-black px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-xs font-medium">
+                {recipe.foodStyle}
+              </span>
+            )}
+            {recipe.visibility && recipe.visibility !== "public" && (
+              <span className="print:hidden px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 text-xs font-medium">
+                {recipe.visibility === "private" ? "🔒 Private (Only Me)" : "👥 Family & Friends"}
+              </span>
+            )}
             <span className="flex items-center gap-1.5">
               <FiClock className="text-primary-600" /> {formatCookingTime(recipe.cookingTime)}
             </span>
@@ -209,6 +226,24 @@ const RecipeDetails = () => {
           >
             <FiPrinter size={14} /> Print
           </button>
+
+          {isOwner && recipe.visibility === "shared" && recipe.shareCode && (
+            <button
+              type="button"
+              onClick={async () => {
+                const inviteUrl = `${window.location.origin}/recipes/${recipe._id}?access=${recipe.shareCode}`;
+                try {
+                  await navigator.clipboard.writeText(inviteUrl);
+                  toast.success("Private invite link copied for relatives & friends!");
+                } catch {
+                  toast.error("Could not copy invite link");
+                }
+              }}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 text-sm font-medium transition"
+            >
+              <FiShare2 size={14} /> Copy Invite Link
+            </button>
+          )}
 
           {isOwner && (
             <>
@@ -335,7 +370,7 @@ const RecipeDetails = () => {
       </div>
 
       <div data-tour="details-reviews">
-        <Reviews recipeId={recipe._id} onSummaryChange={setRatingSummary} />
+        <Reviews recipeId={recipe._id} accessCode={accessCode} onSummaryChange={setRatingSummary} />
       </div>
 
       <CookModeModal

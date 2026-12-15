@@ -47,7 +47,7 @@ const Login = () => {
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-10 bg-gradient-to-br from-primary-50 to-orange-100 dark:from-gray-900 dark:to-gray-800">
       <div className="auth-card">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Welcome Back 👋</h1>
+          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Welcome Back</h1>
           <p className="text-gray-500 dark:text-gray-400 mt-2">Login to view and share delicious recipes</p>
         </div>
 

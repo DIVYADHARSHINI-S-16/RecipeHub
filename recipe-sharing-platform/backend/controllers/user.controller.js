@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import User from "../models/User.model.js";
 import Recipe from "../models/Recipe.model.js";
+import { moderateText } from "../utils/contentModeration.js";
+import { canUserAccessRecipe } from "../utils/recipeQuality.js";
 
 export const getProfile = async (req, res, next) => {
   try {
@@ -38,6 +40,8 @@ export const updateProfile = async (req, res, next) => {
     const { name, bio, avatar } = req.body;
 
     if (name !== undefined) {
+      const modName = moderateText(name, "Name");
+      if (!modName.valid) return res.status(400).json({ message: modName.message });
       if (name.trim().length < 2) {
         return res.status(400).json({ message: "Name must be at least 2 characters" });
       }
@@ -45,6 +49,8 @@ export const updateProfile = async (req, res, next) => {
     }
 
     if (bio !== undefined) {
+      const modBio = moderateText(bio, "Bio");
+      if (!modBio.valid) return res.status(400).json({ message: modBio.message });
       if (bio.length > 200) {
         return res.status(400).json({ message: "Bio cannot exceed 200 characters" });
       }
@@ -119,6 +125,10 @@ export const toggleFavorite = async (req, res, next) => {
 
     if (!recipe) {
       return res.status(404).json({ message: "Recipe not found" });
+    }
+
+    if (!canUserAccessRecipe(recipe, req.user, req.body?.access)) {
+      return res.status(403).json({ message: "Not authorized to save this private recipe" });
     }
 
     const isFavorited = user.favorites.some((id) => id.toString() === recipeId);

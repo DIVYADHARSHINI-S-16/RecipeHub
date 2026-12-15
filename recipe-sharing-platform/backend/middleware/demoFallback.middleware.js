@@ -6,6 +6,13 @@ import generateToken, { getJwtSecret } from "../utils/generateToken.js";
 import { validateRegisterInput, validateLoginInput } from "../utils/validators.js";
 import { DEMO_USERS, SEED_RECIPES, SEED_REVIEWS } from "../data/seedData.js";
 import { parsePantryTerms, scoreRecipesByIngredients } from "../utils/ingredientMatcher.js";
+import { validateRecipeContent, moderateText } from "../utils/contentModeration.js";
+import {
+  normalizeDishTitle,
+  scoreRecipeQuality,
+  generateShareCode,
+  canUserAccessRecipe,
+} from "../utils/recipeQuality.js";
 
 const makeId = () => crypto.randomBytes(12).toString("hex");
 
@@ -180,6 +187,27 @@ export const demoFallbackMiddleware = async (req, res, next) => {
     }
 
     // RECIPES ROUTES
+    if (path === "/api/recipes/chefs" && method === "GET") {
+      const user = getDemoUserFromReq(req, store);
+      if (!user) return res.status(401).json({ message: "Not authorized" });
+
+      const visible = store.recipes.filter(
+        (r) => !r.isSuperseded && canUserAccessRecipe(r, user)
+      );
+      const counts = new Map();
+      visible.forEach((r) => {
+        counts.set(r.author, (counts.get(r.author) || 0) + 1);
+      });
+      const chefs = Array.from(counts.entries())
+        .map(([authorId, recipeCount]) => {
+          const u = store.users.find((usr) => usr._id === authorId);
+          return u ? { _id: u._id, name: u.name, recipeCount } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.name.localeCompare(b.name));
+      return res.status(200).json(chefs);
+    }
+
     if (path === "/api/recipes/user/my-recipes" && method === "GET") {
       const user = getDemoUserFromReq(req, store);
       if (!user) return res.status(401).json({ message: "Not authorized" });
@@ -200,7 +228,9 @@ export const demoFallbackMiddleware = async (req, res, next) => {
         return res.status(400).json({ message: "Please enter at least one ingredient" });
       }
       const limit = Math.min(24, Math.max(1, parseInt(req.body?.limit, 10) || 12));
-      const allEnriched = store.recipes.map((r) => enrichRecipe(r, store));
+      const allEnriched = store.recipes
+        .filter((r) => !r.isSuperseded && canUserAccessRecipe(r, user))
+        .map((r) => enrichRecipe(r, store));
       const matched = scoreRecipesByIngredients(allEnriched, terms, limit);
 
       return res.status(200).json({
@@ -214,11 +244,21 @@ export const demoFallbackMiddleware = async (req, res, next) => {
       const user = getDemoUserFromReq(req, store);
       if (!user) return res.status(401).json({ message: "Not authorized, please login to view recipes" });
 
-      const { search = "", category = "All", difficulty = "All", maxTime, sort = "newest" } = req.query;
+      const {
+        search = "",
+        category = "All",
+        difficulty = "All",
+        foodStyle = "All",
+        chef = "All",
+        maxTime,
+        sort = "newest",
+      } = req.query;
       const page = Math.max(1, parseInt(req.query.page, 10) || 1);
       const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 9));
 
-      let list = store.recipes.map((r) => enrichRecipe(r, store));
+      let list = store.recipes
+        .filter((r) => !r.isSuperseded && canUserAccessRecipe(r, user))
+        .map((r) => enrichRecipe(r, store));
 
       if (search.trim()) {
         const q = search.trim().toLowerCase();
@@ -227,7 +267,8 @@ export const demoFallbackMiddleware = async (req, res, next) => {
             r.title.toLowerCase().includes(q) ||
             r.description.toLowerCase().includes(q) ||
             r.ingredients.some((i) => i.toLowerCase().includes(q)) ||
-            (r.tags || []).some((t) => t.toLowerCase().includes(q))
+            (r.tags || []).some((t) => t.toLowerCase().includes(q)) ||
+            (r.foodStyle || "Home-Style").toLowerCase().includes(q)
         );
       }
 
@@ -237,6 +278,14 @@ export const demoFallbackMiddleware = async (req, res, next) => {
 
       if (difficulty && difficulty !== "All") {
         list = list.filter((r) => (r.difficulty || "Medium") === difficulty);
+      }
+
+      if (foodStyle && foodStyle !== "All") {
+        list = list.filter((r) => (r.foodStyle || "Home-Style") === foodStyle);
+      }
+
+      if (chef && chef !== "All") {
+        list = list.filter((r) => r.author?._id === chef);
       }
 
       if (maxTime && Number(maxTime) > 0) {
@@ -272,30 +321,104 @@ export const demoFallbackMiddleware = async (req, res, next) => {
       const user = getDemoUserFromReq(req, store);
       if (!user) return res.status(401).json({ message: "Not authorized" });
 
-      const { title, description, ingredients, steps, cookingTime, servings, category, difficulty, tags, image } = req.body;
+      const {
+        title,
+        description,
+        ingredients,
+        steps,
+        cookingTime,
+        servings,
+        category,
+        difficulty,
+        foodStyle = "Home-Style",
+        visibility = "public",
+        sharedWith,
+        tags,
+        image,
+      } = req.body;
       if (!title || !description || !ingredients || !steps || !cookingTime || !servings || !category) {
         return res.status(400).json({ message: "All fields are required" });
       }
+
+      const ingList = normalizeList(ingredients);
+      const stepList = normalizeList(steps);
+      const tagList = normalizeList(tags);
+
+      const mod = validateRecipeContent({
+        title,
+        description,
+        ingredients: ingList,
+        steps: stepList,
+        tags: tagList,
+      });
+      if (!mod.valid) {
+        return res.status(400).json({ message: mod.message });
+      }
+
+      const sharedEmails =
+        visibility === "shared"
+          ? normalizeList(sharedWith)
+              .map((e) => e.toLowerCase())
+              .filter((e) => /^\S+@\S+\.\S+$/.test(e))
+          : [];
 
       const now = new Date().toISOString();
       const recipe = {
         _id: makeId(),
         title: title.trim(),
         description: description.trim(),
-        ingredients: normalizeList(ingredients),
-        steps: normalizeList(steps),
+        ingredients: ingList,
+        steps: stepList,
         cookingTime: Number(cookingTime),
         servings: Number(servings),
         category,
         difficulty: difficulty || "Medium",
-        tags: normalizeList(tags),
+        foodStyle,
+        visibility,
+        sharedWith: sharedEmails,
+        shareCode: visibility === "shared" ? generateShareCode() : "",
+        isSuperseded: false,
+        tags: tagList,
         image: image || { url: "", publicId: "" },
         author: user._id,
         createdAt: now,
         updatedAt: now,
       };
+
+      let replacedDuplicate = false;
+      let replacedAuthor = "";
+
+      if (visibility === "public") {
+        const target = normalizeDishTitle(recipe.title);
+        const existing = store.recipes.find(
+          (r) => (r.visibility || "public") === "public" && !r.isSuperseded && normalizeDishTitle(r.title) === target
+        );
+        if (existing) {
+          const existingScore = scoreRecipeQuality(existing);
+          const newScore = scoreRecipeQuality(recipe);
+          const existingAuthorObj = store.users.find((u) => u._id === existing.author);
+          if (existingScore >= newScore) {
+            return res.status(409).json({
+              message: `A better-rated ${existing.foodStyle || "Home-Style"} version of "${existing.title}" by ${existingAuthorObj?.name || "another chef"} already exists.`,
+              duplicateFound: true,
+              betterOption: "existing",
+              existingRecipeId: existing._id,
+              existingTitle: existing.title,
+              existingFoodStyle: existing.foodStyle || "Home-Style",
+              existingAuthor: existingAuthorObj?.name || "Unknown",
+            });
+          }
+          existing.isSuperseded = true;
+          replacedDuplicate = true;
+          replacedAuthor = existingAuthorObj?.name || "";
+        }
+      }
+
       store.recipes.unshift(recipe);
-      return res.status(201).json(enrichRecipe(recipe, store));
+      return res.status(201).json({
+        ...enrichRecipe(recipe, store),
+        ...(replacedDuplicate ? { replacedDuplicate: true, replacedAuthor } : {}),
+      });
     }
 
     const recipeMatch = path.match(/^\/api\/recipes\/([^/]+)$/);
@@ -307,6 +430,11 @@ export const demoFallbackMiddleware = async (req, res, next) => {
         const user = getDemoUserFromReq(req, store);
         if (!user) return res.status(401).json({ message: "Not authorized, please login to view recipes" });
         if (!recipe) return res.status(404).json({ message: "Recipe not found" });
+        if (!canUserAccessRecipe(recipe, user, req.query.access)) {
+          return res.status(403).json({
+            message: "This recipe is private. Only the author or invited relatives/friends can view it.",
+          });
+        }
         res.setHeader("Cache-Control", "private, max-age=30");
         return res.status(200).json(enrichRecipe(recipe, store, true));
       }
@@ -319,17 +447,69 @@ export const demoFallbackMiddleware = async (req, res, next) => {
       }
 
       if (method === "PUT") {
-        const { title, description, ingredients, steps, cookingTime, servings, category, difficulty, tags, image } = req.body;
-        if (title !== undefined) recipe.title = title.trim();
-        if (description !== undefined) recipe.description = description.trim();
-        if (ingredients !== undefined) recipe.ingredients = normalizeList(ingredients);
-        if (steps !== undefined) recipe.steps = normalizeList(steps);
+        const {
+          title,
+          description,
+          ingredients,
+          steps,
+          cookingTime,
+          servings,
+          category,
+          difficulty,
+          foodStyle,
+          visibility,
+          sharedWith,
+          tags,
+          image,
+        } = req.body;
+
+        const nextTitle = title !== undefined ? title.trim() : recipe.title;
+        const nextDescription = description !== undefined ? description.trim() : recipe.description;
+        const nextIngredients = ingredients !== undefined ? normalizeList(ingredients) : recipe.ingredients;
+        const nextSteps = steps !== undefined ? normalizeList(steps) : recipe.steps;
+        const nextTags = tags !== undefined ? normalizeList(tags) : recipe.tags;
+
+        const mod = validateRecipeContent({
+          title: nextTitle,
+          description: nextDescription,
+          ingredients: nextIngredients,
+          steps: nextSteps,
+          tags: nextTags,
+        });
+        if (!mod.valid) {
+          return res.status(400).json({ message: mod.message });
+        }
+
+        recipe.title = nextTitle;
+        recipe.description = nextDescription;
+        recipe.ingredients = nextIngredients;
+        recipe.steps = nextSteps;
         if (cookingTime !== undefined) recipe.cookingTime = Number(cookingTime);
         if (servings !== undefined) recipe.servings = Number(servings);
         if (category !== undefined) recipe.category = category;
         if (difficulty !== undefined) recipe.difficulty = difficulty;
-        if (tags !== undefined) recipe.tags = normalizeList(tags);
+        if (foodStyle !== undefined) recipe.foodStyle = foodStyle;
+        recipe.tags = nextTags;
         if (image !== undefined) recipe.image = image;
+
+        if (visibility !== undefined) {
+          recipe.visibility = visibility;
+          if (visibility === "shared") {
+            if (!recipe.shareCode) recipe.shareCode = generateShareCode();
+            if (sharedWith !== undefined) {
+              recipe.sharedWith = normalizeList(sharedWith)
+                .map((e) => e.toLowerCase())
+                .filter((e) => /^\S+@\S+\.\S+$/.test(e));
+            }
+          } else if (visibility === "private") {
+            recipe.sharedWith = [];
+          }
+        } else if (sharedWith !== undefined && recipe.visibility === "shared") {
+          recipe.sharedWith = normalizeList(sharedWith)
+            .map((e) => e.toLowerCase())
+            .filter((e) => /^\S+@\S+\.\S+$/.test(e));
+        }
+
         recipe.updatedAt = new Date().toISOString();
         return res.status(200).json(enrichRecipe(recipe, store));
       }
@@ -352,6 +532,10 @@ export const demoFallbackMiddleware = async (req, res, next) => {
       if (method === "GET") {
         const user = getDemoUserFromReq(req, store);
         if (!user) return res.status(401).json({ message: "Not authorized, please login to view reviews" });
+        const targetRecipe = store.recipes.find((r) => r._id === paramId);
+        if (targetRecipe && !canUserAccessRecipe(targetRecipe, user, req.query.access)) {
+          return res.status(403).json({ message: "Not authorized to view reviews for this private recipe" });
+        }
 
         const list = store.reviews
           .filter((rev) => rev.recipe === paramId)
@@ -374,12 +558,18 @@ export const demoFallbackMiddleware = async (req, res, next) => {
       if (!user) return res.status(401).json({ message: "Not authorized" });
 
       if (method === "POST") {
+        const mod = moderateText(req.body.comment, "Review comment");
+        if (!mod.valid) return res.status(400).json({ message: mod.message });
+
         const rating = Number(req.body.rating);
         if (!rating || rating < 1 || rating > 5) {
           return res.status(400).json({ message: "Rating must be between 1 and 5" });
         }
         const recipe = store.recipes.find((r) => r._id === paramId);
         if (!recipe) return res.status(404).json({ message: "Recipe not found" });
+        if (!canUserAccessRecipe(recipe, user, req.query.access || req.body?.access)) {
+          return res.status(403).json({ message: "Not authorized to review this private recipe" });
+        }
 
         let existing = store.reviews.find((rev) => rev.recipe === paramId && rev.user === user._id);
         if (existing) {
@@ -428,10 +618,14 @@ export const demoFallbackMiddleware = async (req, res, next) => {
       if (path === "/api/users/profile" && method === "PUT") {
         const { name, bio, avatar } = req.body;
         if (name !== undefined) {
+          const modName = moderateText(name, "Name");
+          if (!modName.valid) return res.status(400).json({ message: modName.message });
           if (name.trim().length < 2) return res.status(400).json({ message: "Name must be at least 2 characters" });
           user.name = name.trim();
         }
         if (bio !== undefined) {
+          const modBio = moderateText(bio, "Bio");
+          if (!modBio.valid) return res.status(400).json({ message: modBio.message });
           if (bio.length > 200) return res.status(400).json({ message: "Bio cannot exceed 200 characters" });
           user.bio = bio;
         }

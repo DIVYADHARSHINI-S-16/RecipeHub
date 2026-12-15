@@ -36,6 +36,12 @@ const RecipeCard = ({ recipe }) => {
           {recipe.category}
         </span>
 
+        {recipe.visibility && recipe.visibility !== "public" && (
+          <span className="absolute top-11 left-3 bg-gray-900/80 backdrop-blur-sm text-white text-[11px] font-medium px-2.5 py-0.5 rounded-full">
+            {recipe.visibility === "private" ? "🔒 Private" : "👥 Shared"}
+          </span>
+        )}
+
         {recipe.difficulty && (
           <span className="absolute bottom-3 left-3 bg-black/65 backdrop-blur-sm text-white text-xs font-medium px-2.5 py-0.5 rounded-full">
             {recipe.difficulty}

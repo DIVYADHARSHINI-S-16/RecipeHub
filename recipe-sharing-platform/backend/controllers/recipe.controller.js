@@ -4,6 +4,14 @@ import Review from "../models/Review.model.js";
 import User from "../models/User.model.js";
 import { deleteFromCloudinary } from "../utils/cloudinaryUpload.js";
 import { parsePantryTerms, scoreRecipesByIngredients } from "../utils/ingredientMatcher.js";
+import { validateRecipeContent } from "../utils/contentModeration.js";
+import {
+  normalizeDishTitle,
+  scoreRecipeQuality,
+  generateShareCode,
+  canUserAccessRecipe,
+  buildVisibilityFilterForUser,
+} from "../utils/recipeQuality.js";
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -11,6 +19,18 @@ const normalizeStringList = (val) => {
   if (!val) return [];
   const arr = Array.isArray(val) ? val : String(val).split(",");
   return arr.map((item) => String(item).trim()).filter(Boolean);
+};
+
+const normalizeEmailList = (val) => {
+  if (!val) return [];
+  const arr = Array.isArray(val) ? val : String(val).split(",");
+  return Array.from(
+    new Set(
+      arr
+        .map((item) => String(item).trim().toLowerCase())
+        .filter((email) => /^\S+@\S+\.\S+$/.test(email))
+    )
+  );
 };
 
 const attachRatingsToRecipes = async (recipes) => {
@@ -56,6 +76,9 @@ export const createRecipe = async (req, res, next) => {
       servings,
       category,
       difficulty,
+      foodStyle = "Home-Style",
+      visibility = "public",
+      sharedWith,
       tags,
       image,
     } = req.body;
@@ -64,24 +87,86 @@ export const createRecipe = async (req, res, next) => {
       return res.status(400).json({ message: "All fields are required" });
     }
 
-    const recipe = await Recipe.create({
+    const ingList = normalizeStringList(ingredients);
+    const stepList = normalizeStringList(steps);
+    const tagList = normalizeStringList(tags);
+
+    const moderation = validateRecipeContent({
       title,
       description,
-      ingredients: normalizeStringList(ingredients),
-      steps: normalizeStringList(steps),
+      ingredients: ingList,
+      steps: stepList,
+      tags: tagList,
+    });
+    if (!moderation.valid) {
+      return res.status(400).json({ message: moderation.message });
+    }
+
+    const candidatePayload = {
+      title: title.trim(),
+      description: description.trim(),
+      ingredients: ingList,
+      steps: stepList,
       cookingTime: Number(cookingTime),
       servings: Number(servings),
       category,
       difficulty: difficulty || "Medium",
-      tags: normalizeStringList(tags),
+      foodStyle,
+      visibility,
+      sharedWith: visibility === "shared" ? normalizeEmailList(sharedWith) : [],
+      shareCode: visibility === "shared" ? generateShareCode() : "",
+      tags: tagList,
       image: image || { url: "", publicId: "" },
       author: req.user._id,
-    });
+    };
 
+    let replacedDuplicate = false;
+    let replacedAuthor = "";
+
+    // If public, check if another recipe with the same dish name exists and keep the better option by food style & completeness
+    if (visibility === "public") {
+      const normalizedTarget = normalizeDishTitle(candidatePayload.title);
+      const existingCandidates = await Recipe.find({
+        $or: [{ visibility: "public" }, { visibility: { $exists: false } }],
+        isSuperseded: { $ne: true },
+      })
+        .populate("author", "name")
+        .lean();
+
+      const sameDish = existingCandidates.find(
+        (r) => normalizeDishTitle(r.title) === normalizedTarget
+      );
+
+      if (sameDish) {
+        const existingScore = scoreRecipeQuality(sameDish);
+        const candidateScore = scoreRecipeQuality(candidatePayload);
+
+        if (existingScore >= candidateScore) {
+          return res.status(409).json({
+            message: `A better-rated ${sameDish.foodStyle || "Home-Style"} version of "${sameDish.title}" by ${sameDish.author?.name || "another chef"} already exists.`,
+            duplicateFound: true,
+            betterOption: "existing",
+            existingRecipeId: sameDish._id,
+            existingTitle: sameDish.title,
+            existingFoodStyle: sameDish.foodStyle || "Home-Style",
+            existingAuthor: sameDish.author?.name || "Unknown",
+          });
+        }
+
+        await Recipe.findByIdAndUpdate(sameDish._id, { isSuperseded: true });
+        replacedDuplicate = true;
+        replacedAuthor = sameDish.author?.name || "";
+      }
+    }
+
+    const recipe = await Recipe.create(candidatePayload);
     const populatedRecipe = await recipe.populate("author", "name avatar");
     const [enriched] = await attachRatingsToRecipes([populatedRecipe]);
 
-    res.status(201).json(enriched);
+    res.status(201).json({
+      ...enriched,
+      ...(replacedDuplicate ? { replacedDuplicate: true, replacedAuthor } : {}),
+    });
   } catch (error) {
     next(error);
   }
@@ -89,38 +174,54 @@ export const createRecipe = async (req, res, next) => {
 
 export const getRecipes = async (req, res, next) => {
   try {
-    const { search, category, difficulty, maxTime, sort = "newest" } = req.query;
+    const { search, category, difficulty, foodStyle, chef, maxTime, sort = "newest" } = req.query;
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 9));
 
-    const query = {};
+    const andConditions = [
+      buildVisibilityFilterForUser(req.user),
+      { isSuperseded: { $ne: true } },
+    ];
 
     if (search && search.trim()) {
       const safePattern = new RegExp(escapeRegex(search.trim()), "i");
-      query.$or = [
-        { title: safePattern },
-        { description: safePattern },
-        { ingredients: safePattern },
-        { tags: safePattern },
-      ];
+      andConditions.push({
+        $or: [
+          { title: safePattern },
+          { description: safePattern },
+          { ingredients: safePattern },
+          { tags: safePattern },
+          { foodStyle: safePattern },
+        ],
+      });
     }
 
     if (category && category !== "All") {
-      query.category = category;
+      andConditions.push({ category });
     }
 
     if (difficulty && difficulty !== "All") {
-      query.difficulty = difficulty;
+      andConditions.push({ difficulty });
+    }
+
+    if (foodStyle && foodStyle !== "All") {
+      andConditions.push({ foodStyle });
+    }
+
+    if (chef && chef !== "All" && mongoose.Types.ObjectId.isValid(chef)) {
+      andConditions.push({ author: new mongoose.Types.ObjectId(chef) });
     }
 
     if (maxTime && Number(maxTime) > 0) {
-      query.cookingTime = { $lte: Number(maxTime) };
+      andConditions.push({ cookingTime: { $lte: Number(maxTime) } });
     }
 
+    const query = { $and: andConditions };
     const skip = (page - 1) * limit;
 
     if (sort === "rating" || sort === "reviews") {
-      const sortField = sort === "rating" ? { averageRating: -1, reviewCount: -1 } : { reviewCount: -1, averageRating: -1 };
+      const sortField =
+        sort === "rating" ? { averageRating: -1, reviewCount: -1 } : { reviewCount: -1, averageRating: -1 };
       const [aggResult, total] = await Promise.all([
         Recipe.aggregate([
           { $match: query },
@@ -195,6 +296,40 @@ export const getRecipes = async (req, res, next) => {
   }
 };
 
+export const getAvailableChefs = async (req, res, next) => {
+  try {
+    const query = {
+      $and: [buildVisibilityFilterForUser(req.user), { isSuperseded: { $ne: true } }],
+    };
+
+    const grouped = await Recipe.aggregate([
+      { $match: query },
+      { $group: { _id: "$author", recipeCount: { $sum: 1 } } },
+      {
+        $lookup: {
+          from: "users",
+          localField: "_id",
+          foreignField: "_id",
+          as: "authorDoc",
+        },
+      },
+      { $unwind: "$authorDoc" },
+      {
+        $project: {
+          _id: "$authorDoc._id",
+          name: "$authorDoc.name",
+          recipeCount: 1,
+        },
+      },
+      { $sort: { name: 1 } },
+    ]);
+
+    res.status(200).json(grouped);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getRecipeById = async (req, res, next) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
@@ -205,6 +340,12 @@ export const getRecipeById = async (req, res, next) => {
 
     if (!recipe) {
       return res.status(404).json({ message: "Recipe not found" });
+    }
+
+    if (!canUserAccessRecipe(recipe, req.user, req.query.access)) {
+      return res.status(403).json({
+        message: "This recipe is private. Only the author or invited relatives/friends can view it.",
+      });
     }
 
     const [enriched] = await attachRatingsToRecipes([recipe]);
@@ -240,20 +381,53 @@ export const updateRecipe = async (req, res, next) => {
       servings,
       category,
       difficulty,
+      foodStyle,
+      visibility,
+      sharedWith,
       tags,
       image,
     } = req.body;
 
-    recipe.title = title ?? recipe.title;
-    recipe.description = description ?? recipe.description;
-    recipe.ingredients = ingredients ? normalizeStringList(ingredients) : recipe.ingredients;
-    recipe.steps = steps ? normalizeStringList(steps) : recipe.steps;
+    const nextTitle = title ?? recipe.title;
+    const nextDescription = description ?? recipe.description;
+    const nextIngredients = ingredients ? normalizeStringList(ingredients) : recipe.ingredients;
+    const nextSteps = steps ? normalizeStringList(steps) : recipe.steps;
+    const nextTags = tags !== undefined ? normalizeStringList(tags) : recipe.tags;
+
+    const moderation = validateRecipeContent({
+      title: nextTitle,
+      description: nextDescription,
+      ingredients: nextIngredients,
+      steps: nextSteps,
+      tags: nextTags,
+    });
+    if (!moderation.valid) {
+      return res.status(400).json({ message: moderation.message });
+    }
+
+    recipe.title = nextTitle;
+    recipe.description = nextDescription;
+    recipe.ingredients = nextIngredients;
+    recipe.steps = nextSteps;
     recipe.cookingTime = cookingTime !== undefined ? Number(cookingTime) : recipe.cookingTime;
     recipe.servings = servings !== undefined ? Number(servings) : recipe.servings;
     recipe.category = category ?? recipe.category;
     recipe.difficulty = difficulty ?? recipe.difficulty;
-    recipe.tags = tags !== undefined ? normalizeStringList(tags) : recipe.tags;
+    recipe.foodStyle = foodStyle ?? recipe.foodStyle;
+    recipe.tags = nextTags;
     recipe.image = image ?? recipe.image;
+
+    if (visibility !== undefined) {
+      recipe.visibility = visibility;
+      if (visibility === "shared") {
+        if (!recipe.shareCode) recipe.shareCode = generateShareCode();
+        if (sharedWith !== undefined) recipe.sharedWith = normalizeEmailList(sharedWith);
+      } else if (visibility === "private") {
+        recipe.sharedWith = [];
+      }
+    } else if (sharedWith !== undefined && recipe.visibility === "shared") {
+      recipe.sharedWith = normalizeEmailList(sharedWith);
+    }
 
     const updatedRecipe = await recipe.save();
     const populatedRecipe = await updatedRecipe.populate("author", "name avatar");
@@ -317,7 +491,9 @@ export const matchRecipesByIngredients = async (req, res, next) => {
     }
 
     const limit = Math.min(24, Math.max(1, parseInt(req.body?.limit, 10) || 12));
-    const allRecipes = await Recipe.find({})
+    const allRecipes = await Recipe.find({
+      $and: [buildVisibilityFilterForUser(req.user), { isSuperseded: { $ne: true } }],
+    })
       .populate("author", "name avatar")
       .lean();
 

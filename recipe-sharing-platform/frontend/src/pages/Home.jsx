@@ -1,17 +1,18 @@
 import { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import SearchBar from "../components/common/SearchBar";
 import CategoryFilter from "../components/common/CategoryFilter";
 import RecipeList from "../components/recipe/RecipeList";
 import FridgeMatcherModal from "../components/recipe/FridgeMatcherModal";
 import useDebounce from "../hooks/useDebounce";
 import { useGuide } from "../context/GuideContext";
-import { fetchRecipes } from "../api/recipeService";
-import { DIFFICULTIES, SORT_OPTIONS, TIME_FILTERS } from "../utils/constants";
+import { fetchRecipes, fetchChefs } from "../api/recipeService";
+import { DIFFICULTIES, FOOD_STYLES, SORT_OPTIONS, TIME_FILTERS } from "../utils/constants";
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
-const getCacheKey = ({ search, category, difficulty, maxTime, sort, page }) =>
-  `recipehub_cache::${JSON.stringify({ search, category, difficulty, maxTime, sort, page })}`;
+const getCacheKey = ({ search, category, difficulty, foodStyle, chef, maxTime, sort, page }) =>
+  `recipehub_cache::${JSON.stringify({ search, category, difficulty, foodStyle, chef, maxTime, sort, page })}`;
 
 const readCache = (key) => {
   try {
@@ -35,9 +36,13 @@ const writeCache = (key, data) => {
 
 const Home = () => {
   const { maybeStartFirstTimeTour } = useGuide();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [difficulty, setDifficulty] = useState("All");
+  const [foodStyle, setFoodStyle] = useState("All");
+  const [chef, setChef] = useState(() => searchParams.get("chef") || "All");
+  const [chefs, setChefs] = useState([]);
   const [maxTime, setMaxTime] = useState("");
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
@@ -54,13 +59,28 @@ const Home = () => {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, category, difficulty, maxTime, sort]);
+  }, [debouncedSearch, category, difficulty, foodStyle, chef, maxTime, sort]);
+
+  useEffect(() => {
+    const urlChef = searchParams.get("chef");
+    if (urlChef && urlChef !== chef) {
+      setChef(urlChef);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    fetchChefs()
+      .then((list) => setChefs(Array.isArray(list) ? list : []))
+      .catch(() => {});
+  }, []);
 
   const loadRecipes = useCallback(async () => {
     const queryParams = {
       search: debouncedSearch,
       category,
       difficulty,
+      foodStyle,
+      chef,
       maxTime,
       sort,
       page,
@@ -102,7 +122,7 @@ const Home = () => {
       setSlowLoading(false);
       setLoading(false);
     }
-  }, [debouncedSearch, category, difficulty, maxTime, sort, page]);
+  }, [debouncedSearch, category, difficulty, foodStyle, chef, maxTime, sort, page]);
 
   useEffect(() => {
     loadRecipes();
@@ -115,12 +135,22 @@ const Home = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, error, recipes.length]);
 
-  const hasActiveFilters = search || category !== "All" || difficulty !== "All" || maxTime || sort !== "newest";
+  const hasActiveFilters =
+    search ||
+    category !== "All" ||
+    difficulty !== "All" ||
+    foodStyle !== "All" ||
+    chef !== "All" ||
+    maxTime ||
+    sort !== "newest";
 
   const clearFilters = () => {
     setSearch("");
     setCategory("All");
     setDifficulty("All");
+    setFoodStyle("All");
+    setChef("All");
+    if (searchParams.has("chef")) setSearchParams({});
     setMaxTime("");
     setSort("newest");
   };
@@ -153,6 +183,42 @@ const Home = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={chef}
+            onChange={(e) => {
+              const val = e.target.value;
+              setChef(val);
+              if (val === "All") {
+                setSearchParams({});
+              } else {
+                setSearchParams({ chef: val });
+              }
+            }}
+            aria-label="Filter by chef"
+            className="px-3 py-2.5 text-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+          >
+            <option value="All">All Chefs</option>
+            {chefs.map((c) => (
+              <option key={c._id} value={c._id}>
+                {c.name} ({c.recipeCount})
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={foodStyle}
+            onChange={(e) => setFoodStyle(e.target.value)}
+            aria-label="Filter by food style"
+            className="px-3 py-2.5 text-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+          >
+            <option value="All">All Styles</option>
+            {FOOD_STYLES.map((style) => (
+              <option key={style} value={style}>
+                {style}
+              </option>
+            ))}
+          </select>
+
           <select
             value={difficulty}
             onChange={(e) => setDifficulty(e.target.value)}
